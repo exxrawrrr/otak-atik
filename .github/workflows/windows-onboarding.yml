@@ -71,17 +71,17 @@ jobs:
       - name: Reject machine-specific runtime data
         shell: powershell
         run: |
-          $patterns = @('D:\RAFDI_DATA','C:\Users\User','tail39bf37')
+          $patterns = @('[A-Z]:\\{1,2}[A-Z0-9_-]+_DATA\b','C:\\{1,2}Users\\{1,2}User\b','\btail[0-9a-f]{6,}\b','\b[A-Z0-9._%+-]+@(?:gmail|yahoo|outlook|hotmail)\.com\b','\bgrowth-(?!(?:stable|native|git)\b)[a-z0-9_-]{4,}\b','\b[a-z0-9-]+\.co\.id\b')
           $findings = @()
           Get-ChildItem .\runtime\remote-growth-stable -File -Recurse | ForEach-Object {
             $path = $_.FullName
             foreach ($pattern in $patterns) {
-              $match = Select-String -LiteralPath $path -Pattern $pattern -SimpleMatch -ErrorAction SilentlyContinue
+              $match = Select-String -LiteralPath $path -Pattern $pattern -ErrorAction SilentlyContinue
               if ($match) { $findings += $match }
             }
           }
           if ($findings.Count -gt 0) {
-            $findings | Format-Table Path,LineNumber,Line -AutoSize
+            $findings | Format-Table Path,LineNumber -AutoSize
             throw "Portable runtime contains machine-specific data."
           }
 

@@ -6,9 +6,9 @@ param(
     [ValidateSet(443,8443,10000)]
     [int]$PublicHttpsPort = 8443,
 
-    [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'OtakAtik\RafdiRemote'),
+    [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'OtakAtik\LegacyRemote'),
 
-    [string]$TaskName = 'OtakAtik Rafdi Remote AutoStart',
+    [string]$TaskName = 'OtakAtik Legacy Remote AutoStart',
 
     [switch]$InstallPrerequisites,
 
@@ -18,21 +18,21 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
-Assert-RafdiWindows
+Assert-LegacyWindows
 
-Write-RafdiHeading 'Rafdi Remote safe setup'
+Write-LegacyHeading 'Legacy Remote safe setup'
 Write-Host "Install root      : $InstallRoot"
 Write-Host "Local MCP port    : $Port"
 Write-Host "Public HTTPS port : $PublicHttpsPort"
 Write-Host "Task name         : $TaskName"
 
-$winget = Get-RafdiWingetPath
-$uv = Get-RafdiUvPath
-$tailscale = Get-RafdiTailscalePath
-$windowsMcp = Get-RafdiWindowsMcpPath
+$winget = Get-LegacyWingetPath
+$uv = Get-LegacyUvPath
+$tailscale = Get-LegacyTailscalePath
+$windowsMcp = Get-LegacyWindowsMcpPath
 
 if ($WhatIfPreference) {
-    Write-RafdiHeading 'Dry run'
+    Write-LegacyHeading 'Dry run'
     Write-Host ('winget      : ' + $(if ($winget) { $winget } else { 'MISSING' }))
     Write-Host ('uv          : ' + $(if ($uv) { $uv } else { 'MISSING' }))
     Write-Host ('Tailscale   : ' + $(if ($tailscale) { $tailscale } else { 'MISSING' }))
@@ -70,7 +70,7 @@ if (-not $uv -and -not $windowsMcp) {
             throw "uv installation failed with exit code $LASTEXITCODE."
         }
     }
-    $uv = Get-RafdiUvPath
+    $uv = Get-LegacyUvPath
     if (-not $uv) {
         throw 'uv installation completed but uv.exe could not be located. Open a new PowerShell session and re-run setup.'
     }
@@ -89,7 +89,7 @@ if (-not $tailscale) {
             throw "Tailscale installation failed with exit code $LASTEXITCODE."
         }
     }
-    $tailscale = Get-RafdiTailscalePath
+    $tailscale = Get-LegacyTailscalePath
     if (-not $tailscale) {
         throw 'Tailscale installation completed but tailscale.exe could not be located. Open a new PowerShell session and re-run setup.'
     }
@@ -102,7 +102,7 @@ if (-not $windowsMcp) {
             throw "Windows-MCP installation failed with exit code $LASTEXITCODE."
         }
     }
-    $windowsMcp = Get-RafdiWindowsMcpPath
+    $windowsMcp = Get-LegacyWindowsMcpPath
     if (-not $windowsMcp) {
         throw 'Windows-MCP could not be located after installation.'
     }
@@ -114,7 +114,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $InstallRoot 'logs') | Out-
 
 $disabledFlag = Join-Path $InstallRoot 'disabled.flag'
 if (Test-Path -LiteralPath $disabledFlag) {
-    if ($PSCmdlet.ShouldProcess($disabledFlag, 'Re-enable Rafdi Remote by removing disable marker')) {
+    if ($PSCmdlet.ShouldProcess($disabledFlag, 'Re-enable Legacy Remote by removing disable marker')) {
         Remove-Item -LiteralPath $disabledFlag -Force
     }
 }
@@ -127,15 +127,15 @@ foreach ($name in @('status.ps1','repair.ps1','uninstall.ps1','test.ps1')) {
 $authFile = Join-Path $InstallRoot 'auth.key'
 if ($ForceRotateKey -or -not (Test-Path -LiteralPath $authFile)) {
     if ($PSCmdlet.ShouldProcess($authFile, 'Generate a fresh bearer key')) {
-        New-RafdiBearerKey | Set-Content -NoNewline -LiteralPath $authFile -Encoding ASCII
-        Protect-RafdiSecretFile -Path $authFile
+        New-LegacyBearerKey | Set-Content -NoNewline -LiteralPath $authFile -Encoding ASCII
+        Protect-LegacySecretFile -Path $authFile
         Write-Host 'Generated a fresh bearer key. The value was not printed.' -ForegroundColor Green
     }
 } else {
     Write-Host 'Existing bearer key preserved.' -ForegroundColor DarkGray
 }
 
-$status = Get-RafdiTailscaleStatus -TailscaleExe $tailscale
+$status = Get-LegacyTailscaleStatus -TailscaleExe $tailscale
 if (-not $status -or [string]$status.BackendState -ne 'Running') {
     Write-Warning 'Tailscale is installed but not authenticated/running.'
     Write-Host ''
@@ -144,12 +144,12 @@ if (-not $status -or [string]$status.BackendState -ne 'Running') {
     throw 'Tailscale login is required before remote exposure can be configured.'
 }
 
-$dnsName = Get-RafdiTailscaleDnsName -StatusObject $status
+$dnsName = Get-LegacyTailscaleDnsName -StatusObject $status
 if (-not $dnsName) {
     throw 'Tailscale is running but did not return a MagicDNS name. Funnel requires a tailnet DNS name.'
 }
 
-$publicUrl = Get-RafdiPublicMcpUrl -DnsName $dnsName -PublicHttpsPort $PublicHttpsPort
+$publicUrl = Get-LegacyPublicMcpUrl -DnsName $dnsName -PublicHttpsPort $PublicHttpsPort
 
 $existingConfig = $null
 $configPath = Join-Path $InstallRoot 'config.json'
@@ -162,18 +162,18 @@ if (Test-Path -LiteralPath $configPath) {
 }
 
 $expectedBaseUrl = $publicUrl -replace '/mcp$',''
-$funnelText = Get-RafdiFunnelStatusText -TailscaleExe $tailscale
+$funnelText = Get-LegacyFunnelStatusText -TailscaleExe $tailscale
 $ourExistingFunnel = ($funnelText -match [regex]::Escape($expectedBaseUrl)) -and ($funnelText -match [regex]::Escape("127.0.0.1:$Port"))
 
-if (-not $SkipFunnel -and -not $ourExistingFunnel -and (Test-RafdiFunnelPublicPortInUse -TailscaleExe $tailscale -PublicHttpsPort $PublicHttpsPort)) {
+if (-not $SkipFunnel -and -not $ourExistingFunnel -and (Test-LegacyFunnelPublicPortInUse -TailscaleExe $tailscale -PublicHttpsPort $PublicHttpsPort)) {
     throw "Tailscale Funnel HTTPS port $PublicHttpsPort is already in use by another configuration. Refusing to overwrite it. Choose 443, 8443, or 10000 explicitly."
 }
 
-$authKey = Get-RafdiAuthKey -InstallRoot $InstallRoot
+$authKey = Get-LegacyAuthKey -InstallRoot $InstallRoot
 
-$ownerPid = Get-RafdiPortOwnerPid -Port $Port
-if ($ownerPid -and -not (Test-RafdiWindowsMcpIdentity -Port $Port -AuthKey $authKey)) {
-    $cmdLine = Get-RafdiProcessCommandLine -ProcessId $ownerPid
+$ownerPid = Get-LegacyPortOwnerPid -Port $Port
+if ($ownerPid -and -not (Test-LegacyWindowsMcpIdentity -Port $Port -AuthKey $authKey)) {
+    $cmdLine = Get-LegacyProcessCommandLine -ProcessId $ownerPid
     throw "Local port $Port is already owned by PID $ownerPid and did not identify as this authenticated Windows-MCP. Refusing to kill or replace it. Command line: $cmdLine"
 }
 
@@ -190,7 +190,7 @@ $rendered = $rendered.Replace('{{WINDOWS_MCP_EXE}}', $windowsMcp.Replace("'","''
 $rendered = $rendered.Replace('{{ALLOWED_HOSTS_JSON}}', $allowedHosts.Replace("'","''"))
 $rendered = $rendered.Replace('{{TOOLS}}', $tools)
 $rendered = $rendered.Replace('{{ALLOW_PROXY_HOST_OVERRIDE}}', $(if ($SkipFunnel) { '$false' } else { '$true' }))
-$rendered = $rendered.Replace('{{MUTEX_NAME}}', ('Local\OtakAtikRafdiRemoteSupervisor-' + $Port))
+$rendered = $rendered.Replace('{{MUTEX_NAME}}', ('Local\OtakAtikLegacyRemoteSupervisor-' + $Port))
 
 $supervisorPath = Join-Path $InstallRoot 'supervisor.ps1'
 $rendered | Set-Content -LiteralPath $supervisorPath -Encoding UTF8
@@ -231,13 +231,13 @@ $config = [ordered]@{
     createdAt = if ($existingConfig -and $existingConfig.createdAt) { [string]$existingConfig.createdAt } else { (Get-Date).ToString('o') }
     updatedAt = (Get-Date).ToString('o')
 }
-Write-RafdiConfig -InstallRoot $InstallRoot -Config $config
+Write-LegacyConfig -InstallRoot $InstallRoot -Config $config
 
 if ($PSCmdlet.ShouldProcess($TaskName, 'Register per-user logon auto-start task')) {
-    Register-RafdiAutoStartTask -TaskName $TaskName -StartScript $startPath
+    Register-LegacyAutoStartTask -TaskName $TaskName -StartScript $startPath
 }
 
-$supervisors = @(Get-RafdiSupervisorProcesses -SupervisorPath $supervisorPath)
+$supervisors = @(Get-LegacySupervisorProcesses -SupervisorPath $supervisorPath)
 if ($supervisors.Count -eq 0) {
     if ($PSCmdlet.ShouldProcess($supervisorPath, 'Start supervisor')) {
         Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @(
@@ -251,7 +251,7 @@ if ($supervisors.Count -eq 0) {
 $healthy = $false
 for ($i = 0; $i -lt 12; $i++) {
     Start-Sleep -Seconds 2
-    if (Test-RafdiWindowsMcpIdentity -Port $Port -AuthKey $authKey) {
+    if (Test-LegacyWindowsMcpIdentity -Port $Port -AuthKey $authKey) {
         $healthy = $true
         break
     }
@@ -263,7 +263,7 @@ if (-not $healthy) {
 Write-Host 'Local authenticated Windows-MCP identity: PASS' -ForegroundColor Green
 
 if (-not $SkipFunnel -and -not $ourExistingFunnel) {
-    Write-RafdiHeading 'One-time Tailscale Funnel step'
+    Write-LegacyHeading 'One-time Tailscale Funnel step'
     Write-Host 'Local MCP is installed and protected. Public exposure is intentionally not enabled automatically.' -ForegroundColor Yellow
     Write-Host 'Run this command yourself:'
     Write-Host ('  & "' + $tailscale + '" funnel --bg --yes --https=' + $PublicHttpsPort + ' ' + $Port)
@@ -271,9 +271,9 @@ if (-not $SkipFunnel -and -not $ourExistingFunnel) {
     Write-Host 'If Tailscale prints an approval URL, approve Funnel once, run the command again, then rerun setup.ps1.'
     return
 }
-Write-RafdiHeading 'Verification'
+Write-LegacyHeading 'Verification'
 if (-not $SkipFunnel) {
-    $funnelText = Get-RafdiFunnelStatusText -TailscaleExe $tailscale
+    $funnelText = Get-LegacyFunnelStatusText -TailscaleExe $tailscale
     if ($funnelText -notmatch [regex]::Escape($expectedBaseUrl) -or $funnelText -notmatch [regex]::Escape("127.0.0.1:$Port")) {
         throw 'Funnel command returned, but the expected URL/target was not found in Tailscale Funnel status.'
     }
@@ -281,7 +281,7 @@ if (-not $SkipFunnel) {
 
     $guardOk = $false
     for ($i = 0; $i -lt 6; $i++) {
-        if (Test-RafdiPublicAuthGuard -Url $publicUrl) {
+        if (Test-LegacyPublicAuthGuard -Url $publicUrl) {
             $guardOk = $true
             break
         }
@@ -295,7 +295,7 @@ if (-not $SkipFunnel) {
     }
 }
 
-Write-RafdiHeading 'Ready'
+Write-LegacyHeading 'Ready'
 if ($SkipFunnel) {
     Write-Host 'Local-only diagnostic mode: Funnel was intentionally skipped.' -ForegroundColor Yellow
     Write-Host "Planned MCP URL if Funnel is later enabled: $publicUrl"

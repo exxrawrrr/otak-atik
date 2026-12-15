@@ -96,7 +96,7 @@ The wizard is branded:
 ```text
 OTAK-ATIK
 Remote AI Setup Wizard
-Created by Rafdi D. Ulhaq - exxrawrrr
+OTAK-ATIK Desktop
 ```
 
 It performs real checks and guided actions for:

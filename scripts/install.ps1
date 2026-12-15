@@ -22,7 +22,7 @@ $PackageManifest = Join-Path $RepoRoot "package.json"
 
 Write-Host ""
 Write-Host "OTAK-ATIK installer" -ForegroundColor Cyan
-Write-Host "Created by Rafdi D. Ulhaq - exxrawrrr" -ForegroundColor DarkGray
+Write-Host "OTAK-ATIK Desktop" -ForegroundColor DarkGray
 Write-Host "-------------------"
 
 $NodeReady = $false

@@ -25,7 +25,7 @@ Experimental LABA-LABA Desktop public development preview. Not RC.9.
 Upgraded the guided Windows installer presentation without weakening the CHAT 1–5 safety contract:
 
 - added a shared premium terminal renderer for START, STATUS, and REPAIR;
-- added a branded OTAK-ATIK ASCII header with `Created by Rafdi D. Ulhaq - exxrawrrr`;
+- added a branded OTAK-ATIK ASCII header with `OTAK-ATIK Desktop`;
 - added step progress, live activity indicators, human-readable status rows, action-required panels, success panels, and safety-boundary panels;
 - interactive launches automatically reopen in Windows Terminal when available;
 - Windows Terminal launches maximized and in focus mode for a clean installer-like experience;
@@ -75,7 +75,7 @@ This remains an **alpha** release. Account sign-in is intentionally user-owned, 
 
 ### Remote GROWTH Stable v0.7 operator stack
 
-The original Rafdi Remote transport experiment has grown into a layered local operator gateway.
+The original Legacy Remote transport experiment has grown into a layered local operator gateway.
 
 Current real-machine gateway state:
 
@@ -153,11 +153,11 @@ Phase 10 core acceptance is now release-locked. Warm native reconnect is verifie
 - updated README around the actual AI-to-computer project thesis;
 - updated project state and roadmap;
 - added current Remote GROWTH / Native ChatGPT architecture document;
-- preserved the September Rafdi Remote document as historical evidence instead of rewriting it.
+- preserved the September Legacy Remote document as historical evidence instead of rewriting it.
 
 ## [0.1.0-alpha.5] - 2026-09-30
 
-### Rafdi Remote experiment
+### Legacy Remote experiment
 
 Added a reusable Windows remote-MCP experiment built around:
 
@@ -198,7 +198,7 @@ Verified on the original GROWTH Windows machine:
 - rewrote the main README around the real failure-to-working-backup story;
 - documented the current daily, backup, and local workflows;
 - added Phase 1.5, Phase 2A, and Phase 2B evidence checkpoints;
-- added the Rafdi Remote transport/security ADR and public manifest/gate.
+- added the Legacy Remote transport/security ADR and public manifest/gate.
 
 ### Quality
 
@@ -208,7 +208,7 @@ Current release-candidate validation target:
 - routing benchmark: **4/4 PASS**;
 - strict self-hygiene: **0 findings**;
 - skill audit: **29 skills, 0 errors, 0 warnings**;
-- Windows PowerShell parse checks include the Rafdi Remote scripts and rendered supervisor template;
+- Windows PowerShell parse checks include the Legacy Remote scripts and rendered supervisor template;
 - removed the unnecessary `shell: true` Git probe so `doctor` no longer emits Node `DEP0190`, with a regression test covering it;
 - packed-tarball smoke install verifies `doctor` and `version` from the distributable artifact;
 - switched the test script to cross-platform `node --test` discovery after GitHub Windows CI showed shell globs were not expanded.

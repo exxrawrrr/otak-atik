@@ -1,16 +1,16 @@
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
 param(
-    [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'OtakAtik\RafdiRemote')
+    [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'OtakAtik\LegacyRemote')
 )
 
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
-Assert-RafdiWindows
+Assert-LegacyWindows
 
-$config = Read-RafdiConfig -InstallRoot $InstallRoot
+$config = Read-LegacyConfig -InstallRoot $InstallRoot
 $disableFlag = Join-Path $InstallRoot 'disabled.flag'
 $supervisorPath = Join-Path $InstallRoot 'supervisor.ps1'
 
-Write-RafdiHeading 'Safe disable / uninstall'
+Write-LegacyHeading 'Safe disable / uninstall'
 
 if ($PSCmdlet.ShouldProcess($disableFlag, 'Create cooperative disable marker')) {
     'disabled' | Set-Content -LiteralPath $disableFlag -Encoding ASCII
@@ -25,8 +25,8 @@ Write-Host 'Waiting for the package supervisor to observe disabled.flag and stop
 $listenerStopped = $false
 for ($i = 0; $i -lt 12; $i++) {
     Start-Sleep -Seconds 2
-    $supervisors = @(Get-RafdiSupervisorProcesses -SupervisorPath $supervisorPath)
-    $listenerAlive = Test-RafdiTcpPort -Port ([int]$config.port)
+    $supervisors = @(Get-LegacySupervisorProcesses -SupervisorPath $supervisorPath)
+    $listenerAlive = Test-LegacyTcpPort -Port ([int]$config.port)
     if ($supervisors.Count -eq 0 -and -not $listenerAlive) {
         $listenerStopped = $true
         break
@@ -44,7 +44,7 @@ if (-not $skipFunnel) {
     Write-Host ''
     Write-Warning 'Tailscale Funnel configuration was intentionally left unchanged.'
     Write-Host 'The current Tailscale CLI exposes a global "funnel reset" command; this package will not run it because it could remove unrelated Funnel mappings.'
-    Write-Host 'If this machine uses Funnel only for Rafdi Remote and you intentionally want to clear ALL Funnel config, review "tailscale funnel reset" yourself.'
+    Write-Host 'If this machine uses Funnel only for Legacy Remote and you intentionally want to clear ALL Funnel config, review "tailscale funnel reset" yourself.'
 }
 
 Write-Host ''

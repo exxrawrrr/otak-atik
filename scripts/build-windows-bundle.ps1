@@ -43,7 +43,7 @@ Copy-Item -LiteralPath (Join-Path $repoRoot "config\browser-bridge\mcp-superassi
 OTAK-ATIK — LABA-LABA Desktop
 Version $Version
 
-Created by Rafdi D. Ulhaq - exxrawrrr
+OTAK-ATIK Desktop
 
 FIRST TIME
 1. Extract this ZIP to a normal folder.
@@ -81,10 +81,12 @@ Set-Content -LiteralPath (Join-Path $stage "VERSION.txt") -Value $Version -Encod
 
 $forbiddenNames = @("auth.key","composio.json","setup-state.json",".env")
 $forbiddenPatterns = @(
-  "D:\RAFDI_DATA",
-  "C:\Users\User",
-  "tail39bf37",
-  "rafdiulhaq001@gmail.com"
+  '[A-Z]:\\{1,2}[A-Z0-9_-]+_DATA\b',
+  'C:\\{1,2}Users\\{1,2}User\b',
+  '\btail[0-9a-f]{6,}\b',
+  '\b[A-Z0-9._%+-]+@(?:gmail|yahoo|outlook|hotmail)\.com\b',
+  '\bgrowth-(?!(?:stable|native|git)\b)[a-z0-9_-]{4,}\b',
+  '\b[a-z0-9-]+\.co\.id\b'
 )
 
 $badNames = @(Get-ChildItem -LiteralPath $stage -Recurse -Force -File | Where-Object {
@@ -98,12 +100,12 @@ $findings = @()
 Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object {
   $path = $_.FullName
   foreach ($pattern in $forbiddenPatterns) {
-    $match = Select-String -LiteralPath $path -Pattern $pattern -SimpleMatch -ErrorAction SilentlyContinue
+    $match = Select-String -LiteralPath $path -Pattern $pattern -ErrorAction SilentlyContinue
     if ($match) { $findings += $match }
   }
 }
 if ($findings.Count -gt 0) {
-  $findings | Format-Table Path,LineNumber,Line -AutoSize
+  $findings | Format-Table Path,LineNumber -AutoSize
   throw "Release bundle contains machine-specific or private identity data."
 }
 

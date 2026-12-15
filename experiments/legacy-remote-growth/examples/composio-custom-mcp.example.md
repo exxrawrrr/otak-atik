@@ -17,11 +17,11 @@ Create a new Custom MCP in Composio.
 Recommended fields:
 
 ```text
-Name: Rafdi Remote <MACHINE>
+Name: Legacy Remote <MACHINE>
 Transport: HTTP / Streamable HTTP
 MCP URL: https://<machine>.<tailnet>.ts.net:8443/mcp
 Authentication: Bearer
-Token: contents of %LOCALAPPDATA%\OtakAtik\RafdiRemote\auth.key
+Token: contents of %LOCALAPPDATA%\OtakAtik\LegacyRemote\auth.key
 ```
 
 The token is intentionally not printed by the installer.
@@ -29,7 +29,7 @@ The token is intentionally not printed by the installer.
 If you need it in your clipboard without displaying it:
 
 ```powershell
-Get-Content -Raw "$env:LOCALAPPDATA\OtakAtik\RafdiRemote\auth.key" | Set-Clipboard
+Get-Content -Raw "$env:LOCALAPPDATA\OtakAtik\LegacyRemote\auth.key" | Set-Clipboard
 ```
 
 Then paste it directly into the Composio authentication field.

@@ -49,7 +49,7 @@ function Write-OtakLogo {
   Write-Host ("                 " + $Subtitle) -ForegroundColor White
   Write-Host ("                 " + $Mode) -ForegroundColor DarkGray
   Write-Host ""
-  Write-Host "              Created by Rafdi D. Ulhaq - exxrawrrr" -ForegroundColor Gray
+  Write-Host "              OTAK-ATIK Desktop" -ForegroundColor Gray
   Write-Host ""
   Write-OtakRule -Character "=" -Color DarkCyan
 }
@@ -167,7 +167,7 @@ function Complete-OtakActivity {
 }
 
 function Write-OtakFooter {
-  param([string]$Brand = "Created by Rafdi D. Ulhaq - exxrawrrr")
+  param([string]$Brand = "OTAK-ATIK Desktop")
   Write-Host ""
   Write-OtakRule -Character "-"
   Write-Host ("  " + $Brand) -ForegroundColor DarkGray

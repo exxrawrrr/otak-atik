@@ -1,4 +1,6 @@
-# Rafdi Remote GROWTH — Publication Gate
+# Legacy Remote GROWTH — Publication Gate
+
+Historical record: personal names and machine identifiers are anonymized. Names and paths here use neutral labels; old installed instances are not migrated by this edit.
 
 This file is the safety contract for turning the successful one-machine experiment into reusable automation.
 
@@ -36,7 +38,7 @@ Example documentation may use:
 
 ```text
 https://<machine>.<tailnet>.ts.net/mcp
-%LOCALAPPDATA%\RafdiRemoteMCP
+%LOCALAPPDATA%\LegacyRemoteMCP
 <generated-bearer-key>
 ```
 
@@ -87,7 +89,7 @@ It may only be called `REPRODUCIBLE` after:
 Proposed public package:
 
 ```text
-experiments/rafdi-remote-growth/
+experiments/legacy-remote-growth/
 ├── README.md
 ├── setup.ps1
 ├── status.ps1

@@ -1,32 +1,32 @@
 param(
-    [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'OtakAtik\RafdiRemote')
+    [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'OtakAtik\LegacyRemote')
 )
 
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
-Assert-RafdiWindows
+Assert-LegacyWindows
 
-$config = Read-RafdiConfig -InstallRoot $InstallRoot
-$authKey = Get-RafdiAuthKey -InstallRoot $InstallRoot
+$config = Read-LegacyConfig -InstallRoot $InstallRoot
+$authKey = Get-LegacyAuthKey -InstallRoot $InstallRoot
 $supervisorPath = Join-Path $InstallRoot 'supervisor.ps1'
 
 $task = Get-ScheduledTask -TaskName $config.taskName -ErrorAction SilentlyContinue
-$supervisors = @(Get-RafdiSupervisorProcesses -SupervisorPath $supervisorPath)
-$tailscaleStatus = Get-RafdiTailscaleStatus -TailscaleExe $config.tailscaleExe
+$supervisors = @(Get-LegacySupervisorProcesses -SupervisorPath $supervisorPath)
+$tailscaleStatus = Get-LegacyTailscaleStatus -TailscaleExe $config.tailscaleExe
 $skipFunnel = ($config.PSObject.Properties.Name -contains 'skipFunnel') -and [bool]$config.skipFunnel
 
-$localOk = Test-RafdiWindowsMcpIdentity -Port ([int]$config.port) -AuthKey $authKey
+$localOk = Test-LegacyWindowsMcpIdentity -Port ([int]$config.port) -AuthKey $authKey
 $funnelOk = $true
 $publicGuard = $true
 
 if (-not $skipFunnel) {
-    $funnelText = Get-RafdiFunnelStatusText -TailscaleExe $config.tailscaleExe
+    $funnelText = Get-LegacyFunnelStatusText -TailscaleExe $config.tailscaleExe
     $expectedBase = $config.publicMcpUrl -replace '/mcp$',''
     $funnelOk = ($funnelText -match [regex]::Escape($expectedBase)) -and
         ($funnelText -match [regex]::Escape("127.0.0.1:$($config.port)"))
-    $publicGuard = Test-RafdiPublicAuthGuard -Url $config.publicMcpUrl
+    $publicGuard = Test-LegacyPublicAuthGuard -Url $config.publicMcpUrl
 }
 
-Write-RafdiHeading 'Rafdi Remote status'
+Write-LegacyHeading 'Legacy Remote status'
 [pscustomobject]@{
     LocalWindowsMcp = if ($localOk) { 'ONLINE / VERIFIED' } else { 'OFFLINE OR UNVERIFIED' }
     Supervisor = if ($supervisors.Count -gt 0) { "RUNNING ($($supervisors.Count))" } else { 'OFFLINE' }

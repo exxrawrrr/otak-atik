@@ -323,6 +323,6 @@ Public documentation may describe architecture, safety semantics, tool classes, 
 
 ## Relationship to historical docs
 
-The original [RAFDI-REMOTE-GROWTH.md](RAFDI-REMOTE-GROWTH.md) is intentionally retained as a frozen transport-era evidence record.
+The original [LEGACY-REMOTE-GROWTH.md](LEGACY-REMOTE-GROWTH.md) is intentionally retained as a frozen transport-era evidence record.
 
 This document is the current architecture snapshot.
