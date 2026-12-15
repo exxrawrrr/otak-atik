@@ -335,10 +335,13 @@ jobs:
               $result = $raw | ConvertFrom-Json
               if ($code -ne 0 -or -not $result.ok -or $result.mutated -or $result.local_ready -or $result.chatgpt_paired) { throw 'Packaged dry run failed.' }
             } finally { $env:PATH = $savedPath }
-            $raw = & cmd.exe /d /c 'START.cmd -NonInteractive -SkipAuthentication -AsJson'
-            $code = $LASTEXITCODE
-            $result = $raw | ConvertFrom-Json
-            if ($code -eq 0 -or $result.ok -or $result.error -notmatch 'EnableFullAccess') { throw 'Consent rejection failed.' }
+            $rejectOut = Join-Path $env:RUNNER_TEMP 'laba-consent-rejection.json'
+            $rejectErr = Join-Path $env:RUNNER_TEMP 'laba-consent-rejection.err'
+            $reject = Start-Process cmd.exe -Wait -PassThru -WindowStyle Hidden `
+              -RedirectStandardOutput $rejectOut -RedirectStandardError $rejectErr `
+              -ArgumentList @('/d','/c','START.cmd -NonInteractive -SkipAuthentication -AsJson')
+            $result = (Get-Content -Raw -LiteralPath $rejectOut) | ConvertFrom-Json
+            if ($reject.ExitCode -eq 0 -or $result.ok -or $result.error -notmatch 'EnableFullAccess') { throw 'Consent rejection failed.' }
             if (Test-Path $root) { throw 'Dry run or rejection mutated the product root.' }
           } finally { Pop-Location }
       - name: Upload Windows preview bundle
