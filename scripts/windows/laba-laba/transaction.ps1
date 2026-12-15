@@ -1,9 +1,10 @@
 # Journal lives beside the runtime app; no credentials are copied into it.
 function Enter-LabaLifecycleLock {
   param($Paths)
-  $lock = Join-Path $Paths.Runtime 'lifecycle.lock'
+  $lock = $Paths.Root + '.lifecycle.lock'
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lock) | Out-Null
   try { return [IO.File]::Open($lock,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None) }
-  catch { throw 'Another lifecycle operation holds the runtime lock.' }
+  catch { throw 'Another LABA-LABA lifecycle operation is already running.' }
 }
 function Write-LabaTransaction {
   param([string]$Directory,$Journal)

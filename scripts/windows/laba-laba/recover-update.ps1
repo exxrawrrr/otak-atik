@@ -1,12 +1,13 @@
 [CmdletBinding()]
-param([switch]$AsJson)
+param([switch]$AsJson, [object]$LifecycleLock)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
 . (Join-Path $PSScriptRoot 'transaction.ps1')
 $paths=Get-LabaPaths
 if (-not (Test-LabaOwnedRoot $paths.Root)) { throw 'Unverified product root.' }
 Assert-LabaNoReparseTree $paths.Root
-$lock=Enter-LabaLifecycleLock $paths
+$ownsLifecycleLock = $null -eq $LifecycleLock
+$lock = if ($ownsLifecycleLock) { Enter-LabaLifecycleLock $paths } else { $LifecycleLock }
 try {
   $transactions=@(Get-ChildItem -LiteralPath $paths.Runtime -Directory -Filter 'update-*')
   if ($transactions.Count -gt 1) { throw 'Multiple pending transactions require review.' }
@@ -27,15 +28,15 @@ try {
       if (-not (Test-Path -LiteralPath $oldSupervisor)) { throw 'Missing previous supervisor backup.' }
       if ($j.phase -eq 'restored' -and -not (Test-Path -LiteralPath $oldApp)) {
         Assert-LabaPreviousSource $paths $j
-        if ($j.wasStopped) { & (Join-Path $PSScriptRoot 'stop.ps1') -AsJson | Out-Null }
+        if ($j.wasStopped) { & (Join-Path $PSScriptRoot 'stop.ps1') -AsJson -LifecycleLock $lock | Out-Null }
         else {
-          & (Join-Path $PSScriptRoot 'start.ps1') -LifecycleTransaction $j.id -RuntimeOnly:([bool]$j.runtimeOnly) -NonInteractive -AsJson | Out-Null
+          & (Join-Path $PSScriptRoot 'start.ps1') -LifecycleTransaction $j.id -RuntimeOnly:([bool]$j.runtimeOnly) -NonInteractive -AsJson -LifecycleLock $lock | Out-Null
           [void](Wait-LabaRuntimeReady -Paths $paths -TimeoutSeconds 90)
         }
       } else {
       # Stop before any rename. If interrupted between renames, the marker and
       # free ports must still be present; ownership preflight uses cached source.
-      & (Join-Path $PSScriptRoot 'stop.ps1') -AsJson | Out-Null
+      & (Join-Path $PSScriptRoot 'stop.ps1') -AsJson -LifecycleLock $lock | Out-Null
       if (Test-Path -LiteralPath $oldApp) {
         if (Test-Path -LiteralPath $app) {
           if (Test-Path -LiteralPath $rejected) { throw 'Ambiguous recovery source; retained.' }
@@ -53,7 +54,7 @@ try {
       $j.phase='restored'
       Write-LabaTransaction $txn $j
       if (-not $j.wasStopped) {
-        & (Join-Path $PSScriptRoot 'start.ps1') -LifecycleTransaction $j.id -RuntimeOnly:([bool]$j.runtimeOnly) -NonInteractive -AsJson | Out-Null
+        & (Join-Path $PSScriptRoot 'start.ps1') -LifecycleTransaction $j.id -RuntimeOnly:([bool]$j.runtimeOnly) -NonInteractive -AsJson -LifecycleLock $lock | Out-Null
         [void](Wait-LabaRuntimeReady -Paths $paths -TimeoutSeconds 90)
       }
       }
@@ -63,5 +64,5 @@ try {
     }
     $result=[ordered]@{ok=$true;recovered=$true;remaining=0;previous_stop_state_preserved=[bool]$j.wasStopped}
   }
-} finally { $lock.Dispose() }
+} finally { if ($ownsLifecycleLock) { $lock.Dispose() } }
 if ($AsJson) { Write-LabaJson $result } else { $result | Format-List }

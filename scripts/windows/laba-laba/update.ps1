@@ -40,15 +40,15 @@ try {
   if ($j.hadCommands) { Copy-Item -LiteralPath $paths.Commands -Destination (Join-Path $txn 'previous-commands') -Recurse }
   $j.phase='prepared';Write-LabaTransaction $txn $j
   $j.phase='mutating';Write-LabaTransaction $txn $j
-  & (Join-Path $PSScriptRoot 'stop.ps1') -AsJson | Out-Null
+  & (Join-Path $PSScriptRoot 'stop.ps1') -AsJson -LifecycleLock $lock | Out-Null
   Move-Item -LiteralPath $app -Destination $oldApp
   Move-Item -LiteralPath $stage -Destination $app
   Copy-Item -LiteralPath (Join-Path $app 'supervisor.ps1') -Destination $supervisor -Force
-  & (Join-Path $PSScriptRoot 'start.ps1') -LifecycleTransaction $id -RuntimeOnly -NonInteractive -AsJson | Out-Null
+  & (Join-Path $PSScriptRoot 'start.ps1') -LifecycleTransaction $id -RuntimeOnly -NonInteractive -AsJson -LifecycleLock $lock | Out-Null
   [void](Wait-LabaRuntimeReady -Paths $paths -TimeoutSeconds $ReadinessTimeoutSeconds)
   if ((Get-FileHash -LiteralPath $auth).Hash -ne $j.authHash) { throw 'Credential changed during update.' }
-  if ($j.wasStopped) { & (Join-Path $PSScriptRoot 'stop.ps1') -AsJson | Out-Null }
-  elseif (-not $j.runtimeOnly) { & (Join-Path $PSScriptRoot 'start.ps1') -LifecycleTransaction $id -NonInteractive -AsJson | Out-Null }
+  if ($j.wasStopped) { & (Join-Path $PSScriptRoot 'stop.ps1') -AsJson -LifecycleLock $lock | Out-Null }
+  elseif (-not $j.runtimeOnly) { & (Join-Path $PSScriptRoot 'start.ps1') -LifecycleTransaction $id -NonInteractive -AsJson -LifecycleLock $lock | Out-Null }
   New-Item -ItemType Directory -Path $paths.Commands -Force | Out-Null
   if ([IO.Path]::GetFullPath($PSScriptRoot) -ine [IO.Path]::GetFullPath($paths.Commands)) {
     Copy-Item -Path (Join-Path $PSScriptRoot '*.ps1') -Destination $paths.Commands -Force

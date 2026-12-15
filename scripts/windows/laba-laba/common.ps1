@@ -81,6 +81,23 @@ function Save-LabaConsent {
     accepted_at = (Get-Date).ToUniversalTime().ToString('o')
     warning = 'Allows command execution and access to every mounted filesystem drive permitted to this Windows account.'
   } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $Paths.Consent -Encoding UTF8
+  Protect-LabaCurrentUserFile -Path $Paths.Consent
+}
+
+function Test-LabaConsent {
+  param([Parameter(Mandatory)]$Paths)
+  if (-not (Test-Path -LiteralPath $Paths.Consent -PathType Leaf)) { return $false }
+  try {
+    $consent = Get-Content -Raw -LiteralPath $Paths.Consent | ConvertFrom-Json
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    return [bool](
+      [int]$consent.schema_version -eq 1 -and
+      [string]$consent.product -ceq $script:LabaProductName -and
+      [string]$consent.access_mode -ceq 'full' -and
+      [string]$consent.accepted_by -ceq $identity -and
+      [datetime]::Parse([string]$consent.accepted_at).ToUniversalTime() -le [datetime]::UtcNow
+    )
+  } catch { return $false }
 }
 
 function Protect-LabaCurrentUserFile {

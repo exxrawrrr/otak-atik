@@ -1,7 +1,8 @@
 [CmdletBinding()]
-param([switch]$RuntimeOnly, [switch]$NonInteractive, [switch]$AsJson, [switch]$Automatic, [string]$LifecycleTransaction = "")
+param([switch]$RuntimeOnly, [switch]$NonInteractive, [switch]$AsJson, [switch]$Automatic, [string]$LifecycleTransaction = "", [object]$LifecycleLock)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
+. (Join-Path $PSScriptRoot 'transaction.ps1')
 $paths = Get-LabaPaths
 $runtimeConfig = Join-Path $paths.Runtime 'config.json'
 if (-not (Test-Path -LiteralPath $runtimeConfig)) { throw 'LABA-LABA is not installed. Run setup.ps1 first.' }
@@ -19,6 +20,9 @@ if ($Automatic -and (Test-Path -LiteralPath $marker)) {
   if ($AsJson) { Write-LabaJson ([ordered]@{ok=$true;product=$script:LabaProductName;runtime='stopped_by_user';tunnel='skipped'}) }
   exit 0
 }
+$ownsLifecycleLock = $null -eq $LifecycleLock
+if ($ownsLifecycleLock) { $LifecycleLock = Enter-LabaLifecycleLock $paths }
+try {
 if (-not $Automatic) { Remove-Item -LiteralPath $marker -ErrorAction SilentlyContinue }
 $supervisor = Join-Path $paths.Runtime 'supervisor.ps1'
 . (Join-Path $paths.Runtime 'app\port-ownership.ps1')
@@ -44,3 +48,4 @@ if (-not $RuntimeOnly) {
 
 $result = [ordered]@{ok=$true;product=$script:LabaProductName;runtime='starting_or_running';tunnel=$tunnelStatus}
 if ($AsJson) { Write-LabaJson $result } else { Write-Host 'LABA-LABA Desktop is starting/running.' -ForegroundColor Green }
+} finally { if ($ownsLifecycleLock) { $LifecycleLock.Dispose() } }

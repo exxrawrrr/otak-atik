@@ -6,10 +6,16 @@ import { spawnSync } from "node:child_process";
 const productRoot = "scripts/windows/laba-laba";
 
 function runPowerShell(args) {
+  const env = { ...process.env };
+  // pwsh exports a PowerShell 7 PSModulePath that can make Windows PowerShell
+  // select incompatible inbox modules. Let powershell.exe rebuild its defaults.
+  for (const key of Object.keys(env)) {
+    if (key.toLowerCase() === "psmodulepath") delete env[key];
+  }
   return spawnSync(
     "powershell.exe",
     ["-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", ...args],
-    { cwd: process.cwd(), encoding: "utf8" }
+    { cwd: process.cwd(), encoding: "utf8", env }
   );
 }
 
@@ -39,6 +45,61 @@ test("non-interactive setup refuses implicit full access", { skip: process.platf
 
   assert.notEqual(result.status, 0);
   assert.match(`${result.stdout}\n${result.stderr}`, /EnableFullAccess/);
+});
+
+test("recorded full-access consent supports non-interactive resume", { skip: process.platform !== "win32" }, () => {
+  const result = runPowerShell(["-Command", String.raw`
+    $ErrorActionPreference='Stop'
+    $previous=$env:LOCALAPPDATA
+    $dir=Join-Path ([IO.Path]::GetTempPath()) ('laba-consent-test-'+[guid]::NewGuid().ToString('N'))
+    try {
+      $env:LOCALAPPDATA=$dir
+      . ./scripts/windows/laba-laba/common.ps1
+      Save-LabaConsent -Paths (Get-LabaPaths)
+      & ./scripts/windows/laba-laba/setup.ps1 -DryRun -NonInteractive -SkipAuthentication -AsJson
+    } finally {
+      $env:LOCALAPPDATA=$previous
+      Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  `]);
+
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const payload = JSON.parse(result.stdout.trim());
+  assert.equal(payload.ok, true);
+  assert.equal(payload.access_mode, "full");
+  assert.equal(payload.mutated, false);
+});
+
+test("lifecycle lock serializes mutating product commands", { skip: process.platform !== "win32" }, () => {
+  const result = runPowerShell(["-Command", String.raw`
+    $ErrorActionPreference='Stop'
+    $previous=$env:LOCALAPPDATA
+    $dir=Join-Path ([IO.Path]::GetTempPath()) ('laba-lock-test-'+[guid]::NewGuid().ToString('N'))
+    try {
+      $env:LOCALAPPDATA=$dir
+      . ./scripts/windows/laba-laba/common.ps1
+      . ./scripts/windows/laba-laba/transaction.ps1
+      $paths=Get-LabaPaths
+      $first=Enter-LabaLifecycleLock $paths
+      try {
+        $blocked=$false
+        try { $second=Enter-LabaLifecycleLock $paths }
+        catch {
+          if ($_.Exception.Message -notmatch 'already running') { throw }
+          $blocked=$true
+        }
+        finally { if ($second) { $second.Dispose() } }
+        if (-not $blocked) { throw 'Concurrent lifecycle operation was not blocked.' }
+      } finally { $first.Dispose() }
+      $after=Enter-LabaLifecycleLock $paths
+      $after.Dispose()
+    } finally {
+      $env:LOCALAPPDATA=$previous
+      Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  `]);
+
+  assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
 test("full-access dry run is deterministic and requires no credentials", { skip: process.platform !== "win32" }, () => {
@@ -173,6 +234,8 @@ test("product preflight precedes runtime installation and process stop", () => {
   const setup = fs.readFileSync(`${productRoot}/setup.ps1`, "utf8");
   const stop = fs.readFileSync(`${productRoot}/stop.ps1`, "utf8");
   assert.ok(setup.indexOf("Assert-LabaProductPorts -Paths") < setup.indexOf("Save-LabaConsent -Paths"));
+  assert.match(setup, /if \(\$incomplete\) \{ \$runtimeInstallArgs\.Force = \$true \}/);
+  assert.match(setup, /if \(\$AsJson\) \{ & \$runtimeInstaller @runtimeInstallArgs \*>\&1 \| Out-Null \}/);
   assert.ok(stop.indexOf("Assert-LabaProductPorts -Paths") < stop.indexOf("Stop-Process"));
 });
 

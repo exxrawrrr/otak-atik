@@ -15,6 +15,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
+. (Join-Path $PSScriptRoot 'transaction.ps1')
 
 function Show-SetupStep {
   param([int]$Number,[string]$Message)
@@ -39,8 +40,10 @@ if ($CheckPrerequisites) {
   if (-not $checks.ok) { exit 2 }
   exit 0
 }
-Show-SetupStep 1 'Review access and consent'
-if (-not $EnableFullAccess) {
+$paths = Get-LabaPaths
+$savedConsent = Test-LabaConsent -Paths $paths
+Show-SetupStep 1 $(if ($savedConsent) { 'Reuse recorded full-access consent' } else { 'Review access and consent' })
+if (-not $EnableFullAccess -and -not $savedConsent) {
   if ($NonInteractive) {
     throw 'EnableFullAccess is required for non-interactive installation. Review the warning, then pass -EnableFullAccess explicitly.'
   }
@@ -53,7 +56,6 @@ if (-not $EnableFullAccess) {
   $EnableFullAccess = $true
 }
 
-$paths = Get-LabaPaths
 $plan = [ordered]@{
   ok = $true
   product = $script:LabaProductName
@@ -86,13 +88,12 @@ $checks=Get-SetupPrerequisites
 if (-not $checks.amd64 -or -not $checks.powershell_51) { throw 'Windows x64 and Windows PowerShell 5.1 or newer are required. Use a supported PC.' }
 if (-not $checks.uv -and -not $checks.winget) { throw 'Install Microsoft App Installer (WinGet) or uv from https://docs.astral.sh/uv/getting-started/installation/ then run START again.' }
 $source = Get-LabaRuntimeSource -ExplicitPath $RuntimeSourceRoot
-Assert-LabaProductPorts -Paths $paths -RuntimeSourceRoot $source
-Assert-LabaOwnedTasks -Paths $paths
 $runtimeInstaller = Resolve-LabaWindowsScript -RelativePath 'remote-growth-stable\install-runtime.ps1'
 
 Assert-LabaNoReparseTree $paths.Root
 $runtimeConfig = Join-Path $paths.Runtime 'config.json'
 $existing = Test-Path -LiteralPath $runtimeConfig
+$incomplete = -not $existing -and (Test-Path -LiteralPath (Join-Path $paths.Runtime 'app'))
 $savedTunnel = (Test-Path -LiteralPath (Join-Path $paths.Tunnel 'config.json')) -and (Test-Path -LiteralPath (Join-Path $paths.Tunnel 'secrets\runtime-api-key.dpapi'))
 if ($NonInteractive -and -not $SkipAuthentication -and -not $savedTunnel -and (-not $TunnelId -or -not $RuntimeApiKey)) { throw 'Provide a separate TunnelId and RuntimeApiKey locally, or use -SkipAuthentication for local-only setup.' }
 if (-not $SkipAuthentication -and -not $savedTunnel -and -not $NonInteractive) {
@@ -109,9 +110,12 @@ if (-not $SkipAuthentication -and -not $savedTunnel -and -not $NonInteractive) {
   if (-not $SkipAuthentication -and -not $RuntimeApiKey) { $RuntimeApiKey=Read-Host 'Runtime API key (hidden)' -AsSecureString }
 }
 if (-not $SkipAuthentication -and -not $savedTunnel -and ($TunnelId -notmatch '^tunnel_[A-Za-z0-9_-]+$' -or -not $RuntimeApiKey -or $RuntimeApiKey.Length -eq 0)) { throw 'Invalid or missing tunnel credentials. No installation changes were made.' }
+$lock = Enter-LabaLifecycleLock $paths
+try {
+Assert-LabaProductPorts -Paths $paths -RuntimeSourceRoot $source
+Assert-LabaOwnedTasks -Paths $paths
 Show-SetupStep 3 'Install or resume the local runtime'
 if (-not $existing) {
-  if (Test-Path -LiteralPath (Join-Path $paths.Runtime 'app')) { throw 'Incomplete runtime found. Use the extracted REPAIR or uninstall the incomplete instance before retrying.' }
   New-Item -ItemType Directory -Force -Path $paths.Root,$paths.Commands,$paths.Logs | Out-Null
   $cache=Join-Path $paths.Root 'runtime-source\remote-growth-stable'
   New-Item -ItemType Directory -Force -Path $cache | Out-Null
@@ -124,15 +128,33 @@ if (-not $existing) {
     New-Item -ItemType Directory -Force -Path $to | Out-Null
     if ([IO.Path]::GetFullPath($from) -ine [IO.Path]::GetFullPath($to)) { Copy-Item -Path (Join-Path $from '*.ps1') -Destination $to -Force }
   }
-  if ([IO.Path]::GetFullPath($PSScriptRoot) -ine [IO.Path]::GetFullPath($paths.Commands)) { Copy-Item -Path (Join-Path $PSScriptRoot '*.ps1') -Destination $paths.Commands -Force }
   Save-LabaConsent -Paths $paths
   $plan.mutated=$true
 
-  & $runtimeInstaller -SourceRuntimeRoot $source -InstallRoot $paths.Runtime -GatewayPort $script:LabaGatewayPort -UpstreamPort $script:LabaUpstreamPort -TaskName $script:LabaRuntimeTask -InstallPrerequisites -FullAccess -NoStart
+  $runtimeInstallArgs = @{
+    SourceRuntimeRoot = $source
+    InstallRoot = $paths.Runtime
+    GatewayPort = $script:LabaGatewayPort
+    UpstreamPort = $script:LabaUpstreamPort
+    TaskName = $script:LabaRuntimeTask
+    InstallPrerequisites = $true
+    FullAccess = $true
+    NoStart = $true
+  }
+  if ($incomplete) { $runtimeInstallArgs.Force = $true }
+  if ($AsJson) { & $runtimeInstaller @runtimeInstallArgs *>&1 | Out-Null }
+  else { & $runtimeInstaller @runtimeInstallArgs }
   if ($LASTEXITCODE -ne 0) { throw "Runtime installation failed with exit code $LASTEXITCODE. Review installer output and use REPAIR or uninstall before retrying." }
 } else {
-  if (-not (Test-Path -LiteralPath $paths.Consent)) { throw 'Existing runtime has no recorded consent; use REPAIR or review the existing installation.' }
-  Write-Host 'Existing runtime found; no forced reinstall or credential rotation.'
+  if (-not $savedConsent) {
+    Save-LabaConsent -Paths $paths
+    $plan.mutated=$true
+  }
+  if (-not $AsJson) { Write-Host 'Existing runtime found; no forced reinstall or credential rotation.' }
+}
+New-Item -ItemType Directory -Force -Path $paths.Commands | Out-Null
+if ([IO.Path]::GetFullPath($PSScriptRoot) -ine [IO.Path]::GetFullPath($paths.Commands)) {
+  Copy-Item -Path (Join-Path $PSScriptRoot '*.ps1') -Destination $paths.Commands -Force
 }
 $entrypoints = [ordered]@{START='setup.ps1';STATUS='status.ps1';REPAIR='repair.ps1'}
 foreach ($name in $entrypoints.Keys) {
@@ -141,13 +163,13 @@ foreach ($name in $entrypoints.Keys) {
   @('@echo off','setlocal',$line,'exit /b %ERRORLEVEL%') | Set-Content -LiteralPath $launcher -Encoding ASCII
 }
 Show-SetupStep 4 'Start and verify authenticated local runtime'
-& (Join-Path $PSScriptRoot 'start.ps1') -RuntimeOnly -NonInteractive -AsJson | Out-Null
+& (Join-Path $PSScriptRoot 'start.ps1') -RuntimeOnly -NonInteractive -AsJson -LifecycleLock $lock | Out-Null
 [void](Wait-LabaRuntimeReady -Paths $paths -TimeoutSeconds 90)
 $plan.local_ready=$true
 $plan.mutated=$true
 Show-SetupStep 5 'Configure the optional OpenAI tunnel'
 if (-not $SkipAuthentication -and $savedTunnel) {
-  & (Join-Path $PSScriptRoot 'start.ps1') -NonInteractive | Out-Host
+  & (Join-Path $PSScriptRoot 'start.ps1') -NonInteractive -AsJson -LifecycleLock $lock | Out-Null
   $plan.tunnel_ready=$true
   $plan.connected=$true
 } elseif (-not $SkipAuthentication) {
@@ -173,7 +195,10 @@ if (-not $SkipAuthentication -and $savedTunnel) {
   if ($NonInteractive) { $tunnelArgs.NonInteractive = $true }
   $tunnelArgs.NoOpenBrowser = $true
   $tunnelArgs.NonInteractive = $true
-  try { & $tunnelSetup @tunnelArgs | Out-Host } catch { throw 'Tunnel setup failed. Check organization, tunnel ID, key permissions and outbound HTTPS. Local runtime remains installed; rerun START after correcting the issue.' }
+  try {
+    if ($AsJson) { & $tunnelSetup @tunnelArgs *>&1 | Out-Null }
+    else { & $tunnelSetup @tunnelArgs | Out-Host }
+  } catch { throw 'Tunnel setup failed. Check organization, tunnel ID, key permissions and outbound HTTPS. Local runtime remains installed; rerun START after correcting the issue.' }
 
   $startScript = Join-Path $paths.Commands 'start.ps1'
   if ($PersistEncryptedRuntimeKey) {
@@ -184,7 +209,7 @@ if (-not $SkipAuthentication -and $savedTunnel) {
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
     $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel Limited
     Register-ScheduledTask -TaskName $script:LabaTunnelTask -Action $action -Trigger @($trigger,$watchdog) -Settings $settings -Principal $principal -Description 'Starts and reconnects the LABA-LABA OpenAI Secure MCP Tunnel.' -Force | Out-Null
-    & $startScript -NonInteractive | Out-Host
+    & $startScript -NonInteractive -AsJson -LifecycleLock $lock | Out-Null
     $plan.connected = $true
     $plan.tunnel_ready = $true
   } else {
@@ -208,3 +233,4 @@ if ($AsJson) { Write-LabaJson $plan } else {
   Write-Host "Runtime: http://127.0.0.1:$script:LabaGatewayPort/mcp (64 tools, bearer protected)"
   if ($SkipAuthentication) { Write-Host 'OpenAI authentication was skipped; run setup again to connect the secure tunnel.' -ForegroundColor Yellow }
 }
+} finally { $lock.Dispose() }

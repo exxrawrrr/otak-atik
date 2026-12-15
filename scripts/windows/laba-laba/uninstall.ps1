@@ -2,6 +2,7 @@
 param([switch]$KeepConfiguration, [switch]$NonInteractive, [switch]$AsJson)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
+. (Join-Path $PSScriptRoot 'transaction.ps1')
 $paths = Get-LabaPaths
 if (-not (Test-LabaOwnedRoot -Path $paths.Root)) { throw "Refusing unexpected uninstall root: $($paths.Root)" }
 Assert-LabaNoReparseTree -Path $paths.Root
@@ -11,7 +12,9 @@ if (-not $NonInteractive) {
 }
 $removed = $false
 if ($PSCmdlet.ShouldProcess($paths.Root, 'Stop LABA-LABA, unregister its two Scheduled Tasks, and remove product-owned files')) {
-  & (Join-Path $PSScriptRoot 'stop.ps1') -AsJson | Out-Null
+  $lock = Enter-LabaLifecycleLock $paths
+  try {
+  & (Join-Path $PSScriptRoot 'stop.ps1') -AsJson -LifecycleLock $lock | Out-Null
   Assert-LabaOwnedTasks -Paths $paths
   foreach ($taskName in @($script:LabaRuntimeTask,$script:LabaTunnelTask)) {
     if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
@@ -32,6 +35,7 @@ if ($PSCmdlet.ShouldProcess($paths.Root, 'Stop LABA-LABA, unregister its two Sch
     Remove-Item -LiteralPath $paths.Root -Recurse -Force
   }
   $removed = $true
+  } finally { $lock.Dispose() }
 }
 $result = [ordered]@{ok=$true;product=$script:LabaProductName;removed=$removed;configuration_kept=[bool]$KeepConfiguration}
 if ($AsJson) { Write-LabaJson $result } elseif ($removed) { Write-Host 'LABA-LABA Desktop was removed.' -ForegroundColor Green } else { Write-Host 'No files removed.' }

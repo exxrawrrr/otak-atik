@@ -4,6 +4,10 @@ All notable changes will be documented here.
 
 ## [Unreleased]
 
+- Fixed Windows CI's DPAPI fixture by isolating Windows PowerShell 5.1 from an inherited PowerShell 7 module path.
+- Reuse user-bound, ACL-protected full-access consent on resume; refresh installed lifecycle commands without rotating credentials.
+- Resume an interrupted first installation in place, keep `-AsJson` output machine-readable, and serialize mutating lifecycle commands with one cross-process lock.
+
 ## [0.1.0-alpha.8-preview.1] - 2026-12-15
 
 Experimental LABA-LABA Desktop public development preview. Not RC.9.

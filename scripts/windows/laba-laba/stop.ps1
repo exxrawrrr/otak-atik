@@ -1,8 +1,12 @@
 [CmdletBinding()]
-param([switch]$AsJson)
+param([switch]$AsJson, [object]$LifecycleLock)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
+. (Join-Path $PSScriptRoot 'transaction.ps1')
 $paths = Get-LabaPaths
+$ownsLifecycleLock = $null -eq $LifecycleLock
+if ($ownsLifecycleLock) { $LifecycleLock = Enter-LabaLifecycleLock $paths }
+try {
 Assert-LabaProductPorts -Paths $paths
 Assert-LabaOwnedTasks -Paths $paths
 $helper = Join-Path $paths.Runtime 'app\port-ownership.ps1'
@@ -34,3 +38,4 @@ Start-Sleep -Milliseconds 800
 if (@(Get-NetTCPConnection -State Listen | Where-Object LocalPort -in @($script:LabaGatewayPort,$script:LabaUpstreamPort,$script:LabaHealthPort)).Count) { throw 'Product ports still occupied; stop incomplete.' }
 $result = [ordered]@{ok=$true;product=$script:LabaProductName;stopped_process_ids=$stopped}
 if ($AsJson) { Write-LabaJson $result } else { Write-Host 'LABA-LABA Desktop stopped.' }
+} finally { if ($ownsLifecycleLock) { $LifecycleLock.Dispose() } }
