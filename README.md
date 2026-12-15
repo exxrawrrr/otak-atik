@@ -55,9 +55,7 @@ Dokumentasi jalur lama tetap ada di [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.m
 
 ## Tampilan installer
 
-<img src="docs/assets/terminal/premium-installer-alpha7.png" width="100%" alt="OTAK-ATIK Windows installer" />
-
-Ini screenshot installer versi alpha.7, bukan screenshot preview LABA-LABA terbaru. Tampilan terminal akan ikut setting Windows masing-masing.
+Tampilan terminal akan ikut setting Windows masing-masing. Screenshot versi lama gue lepas dulu supaya nggak nampilin identitas personal.
 
 ## Gambaran jalur utama
 
@@ -250,4 +248,4 @@ Third-party material tetap mengikuti lisensi masing-masing. Detail ada di [NOTIC
 
 ---
 
-Made by Rafdi D. Ulhaq / [@exxrawrrr](https://github.com/exxrawrrr)
+Made for the otak-atik project.
