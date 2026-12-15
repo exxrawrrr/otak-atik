@@ -1,4 +1,6 @@
-# Rafdi Remote GROWTH — Experiment Evidence
+# Legacy Remote GROWTH — Experiment Evidence
+
+Historical record: personal names and machine identifiers are anonymized. Names and paths here use neutral labels; old installed instances are not migrated by this edit.
 
 > **Historical snapshot.**
 >

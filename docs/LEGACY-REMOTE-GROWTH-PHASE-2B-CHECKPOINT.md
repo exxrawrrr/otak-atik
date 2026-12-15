@@ -1,14 +1,16 @@
 # Phase 2B Checkpoint — Public Funnel Reality Test
 
+Historical record: personal names and machine identifiers are anonymized. Names and paths here use neutral labels; old installed instances are not migrated by this edit.
+
 Date: 2026-09-29
 
-Branch: `feat/rafdi-remote-growth-stable`
+Branch: `feat/legacy-remote-growth-stable`
 
 Status: **ENGINEERING COMPLETE — isolated public path verified; new Composio Custom MCP creation remains a manual dashboard action.**
 
 ## Goal
 
-Prove that the sanitized Phase 2A installer works through a real public Tailscale Funnel without touching the live Rafdi Remote Stable endpoint.
+Prove that the sanitized Phase 2A installer works through a real public Tailscale Funnel without touching the live Legacy Remote Stable endpoint.
 
 The isolated test used:
 
@@ -202,21 +204,21 @@ Observed after Windows boot:
 ```text
 Windows boot time: 2026-09-30 07:48:09 +07:00
 Stable listener 127.0.0.1:18765: online
-Rafdi Remote GROWTH AutoStart last task result: 0
+Legacy Remote GROWTH AutoStart last task result: 0
 Tailscale backend: Running
 Stable Funnel 443 -> 127.0.0.1:18765: restored
 ```
 
-A command was then executed from ChatGPT through the existing Composio Custom MCP / Rafdi Remote Stable connection. The remote command reported the restarted GROWTH host, the same boot timestamp, repository availability, and the Stable listener online.
+A command was then executed from ChatGPT through the existing Composio Custom MCP / Legacy Remote Stable connection. The remote command reported the restarted GROWTH host, the same boot timestamp, repository availability, and the Stable listener online.
 
 This is stronger than the earlier simulated logon-task exercise: the full real-world chain survived an actual Windows restart.
 
 Post-restart housekeeping also found one old local-only Phase 2 test installation that was not part of the Stable endpoint:
 
 ```text
-runtime: %LOCALAPPDATA%\OtakAtik\RafdiRemotePhase2Test
+runtime: %LOCALAPPDATA%\OtakAtik\LegacyRemotePhase2Test
 local port: 18766
-Scheduled Task: OtakAtik Rafdi Remote Phase2 Test
+Scheduled Task: OtakAtik Legacy Remote Phase2 Test
 public Funnel mapping: none
 ```
 
@@ -231,7 +233,7 @@ Stable Funnel 443 -> 18765: online
 ```
 ## Composio boundary
 
-The existing Rafdi Remote GROWTH Stable connection already proves the production architecture:
+The existing Legacy Remote GROWTH Stable connection already proves the production architecture:
 
 ```text
 ChatGPT -> Composio Custom MCP -> Tailscale Funnel -> Windows-MCP

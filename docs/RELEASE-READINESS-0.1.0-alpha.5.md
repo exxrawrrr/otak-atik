@@ -1,19 +1,19 @@
 # Release Readiness Ã¢â‚¬â€ v0.1.0-alpha.5
 
 Date: 2026-09-30
-Candidate branch: `feat/rafdi-remote-growth-stable`
+Candidate branch: `feat/legacy-remote-growth-stable`
 Target branch: `main`
 
 ## Release intent
 
-This candidate packages the existing otak-atik alpha line plus the verified Rafdi Remote experiment.
+This candidate packages the existing otak-atik alpha line plus the verified Legacy Remote experiment.
 
 It is still an **alpha** release.
 
 The release does not claim:
 
 - production-grade remote desktop;
-- universal clean-machine Rafdi Remote reproducibility;
+- universal clean-machine Legacy Remote reproducibility;
 - a hardened operating-system sandbox;
 - unattended Tailscale or Composio account provisioning.
 
@@ -25,8 +25,8 @@ The release does not claim:
 - [x] `npm run release:check` passes;
 - [x] Linux GitHub Actions job passes on the PR;
 - [x] Windows GitHub Actions job passes on the PR;
-- [x] Rafdi Remote PowerShell files parse on Windows CI;
-- [x] rendered Rafdi Remote supervisor template parses on Windows CI;
+- [x] Legacy Remote PowerShell files parse on Windows CI;
+- [x] rendered Legacy Remote supervisor template parses on Windows CI;
 - [x] secret hygiene returns zero high/medium findings;
 - [x] package version and changelog agree on `0.1.0-alpha.5`;
 - [x] packed tarball installs into an empty consumer project and its CLI reports `0.1.0-alpha.5`;
@@ -88,4 +88,4 @@ GitHub Actions run: `22` (`validate`)
 - Windows `Validate and test`: PASS
 - Windows installer dry run: PASS
 - Windows helper PowerShell parse: PASS
-- Windows Rafdi Remote PowerShell + rendered supervisor parse: PASS
+- Windows Legacy Remote PowerShell + rendered supervisor parse: PASS

@@ -2,12 +2,12 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$script:RafdiRemoteDefaultInstallRoot = Join-Path $env:LOCALAPPDATA 'OtakAtik\RafdiRemote'
-$script:RafdiRemoteDefaultTaskName = 'OtakAtik Rafdi Remote AutoStart'
-$script:RafdiRemoteDefaultPort = 18765
-$script:RafdiRemoteDefaultPublicHttpsPort = 8443
+$script:LegacyRemoteDefaultInstallRoot = Join-Path $env:LOCALAPPDATA 'OtakAtik\LegacyRemote'
+$script:LegacyRemoteDefaultTaskName = 'OtakAtik Legacy Remote AutoStart'
+$script:LegacyRemoteDefaultPort = 18765
+$script:LegacyRemoteDefaultPublicHttpsPort = 8443
 
-function Assert-RafdiWindows {
+function Assert-LegacyWindows {
     $isWindowsHost = $false
 
     $isWindowsVariable = Get-Variable -Name IsWindows -ErrorAction SilentlyContinue
@@ -18,15 +18,15 @@ function Assert-RafdiWindows {
     }
 
     if (-not $isWindowsHost) {
-        throw 'Rafdi Remote currently supports Windows only.'
+        throw 'Legacy Remote currently supports Windows only.'
     }
 }
 
-function Get-RafdiCurrentIdentity {
+function Get-LegacyCurrentIdentity {
     return [Security.Principal.WindowsIdentity]::GetCurrent().Name
 }
 
-function Resolve-RafdiExecutable {
+function Resolve-LegacyExecutable {
     param(
         [Parameter(Mandatory)][string]$Name,
         [string[]]$Fallbacks = @()
@@ -41,36 +41,36 @@ function Resolve-RafdiExecutable {
     return $null
 }
 
-function Get-RafdiWingetPath {
-    return Resolve-RafdiExecutable -Name 'winget.exe'
+function Get-LegacyWingetPath {
+    return Resolve-LegacyExecutable -Name 'winget.exe'
 }
 
-function Get-RafdiUvPath {
+function Get-LegacyUvPath {
     $fallbacks = @(
         (Join-Path $env:USERPROFILE '.local\bin\uv.exe'),
         (Join-Path $env:APPDATA 'Python\Scripts\uv.exe')
     )
     $versioned = Get-ChildItem -Path (Join-Path $env:APPDATA 'Python\Python*\Scripts\uv.exe') -File -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
     if ($versioned) { $fallbacks += $versioned.FullName }
-    return Resolve-RafdiExecutable -Name 'uv.exe' -Fallbacks $fallbacks
+    return Resolve-LegacyExecutable -Name 'uv.exe' -Fallbacks $fallbacks
 }
 
-function Get-RafdiWindowsMcpPath {
-    return Resolve-RafdiExecutable -Name 'windows-mcp.exe' -Fallbacks @(
+function Get-LegacyWindowsMcpPath {
+    return Resolve-LegacyExecutable -Name 'windows-mcp.exe' -Fallbacks @(
         (Join-Path $env:USERPROFILE '.local\bin\windows-mcp.exe')
     )
 }
 
-function Get-RafdiTailscalePath {
+function Get-LegacyTailscalePath {
     $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86')
     $fallbacks = @((Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'))
     if ($programFilesX86) {
         $fallbacks += (Join-Path $programFilesX86 'Tailscale\tailscale.exe')
     }
-    return Resolve-RafdiExecutable -Name 'tailscale.exe' -Fallbacks $fallbacks
+    return Resolve-LegacyExecutable -Name 'tailscale.exe' -Fallbacks $fallbacks
 }
 
-function New-RafdiBearerKey {
+function New-LegacyBearerKey {
     $bytes = New-Object byte[] 32
     $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
     try {
@@ -81,7 +81,7 @@ function New-RafdiBearerKey {
     return [Convert]::ToBase64String($bytes).Replace('+','-').Replace('/','_').TrimEnd('=')
 }
 
-function Protect-RafdiSecretFile {
+function Protect-LegacySecretFile {
     param([Parameter(Mandatory)][string]$Path)
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
     $acl = New-Object Security.AccessControl.FileSecurity
@@ -95,7 +95,7 @@ function Protect-RafdiSecretFile {
     Set-Acl -LiteralPath $Path -AclObject $acl
 }
 
-function Test-RafdiTcpPort {
+function Test-LegacyTcpPort {
     param([int]$Port, [int]$TimeoutMs = 800)
     try {
         $client = New-Object Net.Sockets.TcpClient
@@ -112,29 +112,29 @@ function Test-RafdiTcpPort {
     }
 }
 
-function Get-RafdiPortOwnerPid {
+function Get-LegacyPortOwnerPid {
     param([int]$Port)
     $conn = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($conn) { return [int]$conn.OwningProcess }
     return $null
 }
 
-function Get-RafdiProcessCommandLine {
+function Get-LegacyProcessCommandLine {
     param([int]$ProcessId)
     $process = Get-CimInstance Win32_Process -Filter "ProcessId=$ProcessId" -ErrorAction SilentlyContinue
     if ($process) { return [string]$process.CommandLine }
     return ''
 }
 
-function Test-RafdiWindowsMcpIdentity {
+function Test-LegacyWindowsMcpIdentity {
     param(
         [Parameter(Mandatory)][int]$Port,
         [Parameter(Mandatory)][string]$AuthKey
     )
-    if (-not (Test-RafdiTcpPort -Port $Port)) { return $false }
-    $ownerPid = Get-RafdiPortOwnerPid -Port $Port
+    if (-not (Test-LegacyTcpPort -Port $Port)) { return $false }
+    $ownerPid = Get-LegacyPortOwnerPid -Port $Port
     if (-not $ownerPid) { return $false }
-    $ownerCommand = Get-RafdiProcessCommandLine -ProcessId $ownerPid
+    $ownerCommand = Get-LegacyProcessCommandLine -ProcessId $ownerPid
     if ($ownerCommand -notmatch 'windows-mcp') { return $false }
 
     $payload = @{
@@ -145,7 +145,7 @@ function Test-RafdiWindowsMcpIdentity {
             protocolVersion = '2025-06-18'
             capabilities = @{}
             clientInfo = @{
-                name = 'otak-atik-rafdi-remote-healthcheck'
+                name = 'otak-atik-legacy-remote-healthcheck'
                 version = '1.0'
             }
         }
@@ -171,7 +171,7 @@ function Test-RafdiWindowsMcpIdentity {
     }
 }
 
-function Get-RafdiTailscaleStatus {
+function Get-LegacyTailscaleStatus {
     param([Parameter(Mandatory)][string]$TailscaleExe)
     try {
         $raw = (& $TailscaleExe status --json 2>$null) -join [Environment]::NewLine
@@ -182,14 +182,14 @@ function Get-RafdiTailscaleStatus {
     }
 }
 
-function Get-RafdiTailscaleDnsName {
+function Get-LegacyTailscaleDnsName {
     param([Parameter(Mandatory)]$StatusObject)
     $dns = [string]$StatusObject.Self.DNSName
     if ([string]::IsNullOrWhiteSpace($dns)) { return $null }
     return $dns.TrimEnd('.')
 }
 
-function Get-RafdiPublicMcpUrl {
+function Get-LegacyPublicMcpUrl {
     param(
         [Parameter(Mandatory)][string]$DnsName,
         [Parameter(Mandatory)][int]$PublicHttpsPort
@@ -198,7 +198,7 @@ function Get-RafdiPublicMcpUrl {
     return "https://$($DnsName):$PublicHttpsPort/mcp"
 }
 
-function Read-RafdiConfig {
+function Read-LegacyConfig {
     param([Parameter(Mandatory)][string]$InstallRoot)
     $path = Join-Path $InstallRoot 'config.json'
     if (-not (Test-Path -LiteralPath $path)) {
@@ -207,7 +207,7 @@ function Read-RafdiConfig {
     return (Get-Content -Raw -LiteralPath $path | ConvertFrom-Json)
 }
 
-function Write-RafdiConfig {
+function Write-LegacyConfig {
     param(
         [Parameter(Mandatory)][string]$InstallRoot,
         [Parameter(Mandatory)]$Config
@@ -217,7 +217,7 @@ function Write-RafdiConfig {
     $Config | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $path -Encoding UTF8
 }
 
-function Get-RafdiAuthKey {
+function Get-LegacyAuthKey {
     param([Parameter(Mandatory)][string]$InstallRoot)
     $path = Join-Path $InstallRoot 'auth.key'
     if (-not (Test-Path -LiteralPath $path)) {
@@ -226,7 +226,7 @@ function Get-RafdiAuthKey {
     return (Get-Content -Raw -LiteralPath $path).Trim()
 }
 
-function Get-RafdiFunnelStatusText {
+function Get-LegacyFunnelStatusText {
     param([Parameter(Mandatory)][string]$TailscaleExe)
     try {
         return ((& $TailscaleExe funnel status 2>&1) -join [Environment]::NewLine)
@@ -235,12 +235,12 @@ function Get-RafdiFunnelStatusText {
     }
 }
 
-function Test-RafdiFunnelPublicPortInUse {
+function Test-LegacyFunnelPublicPortInUse {
     param(
         [Parameter(Mandatory)][string]$TailscaleExe,
         [Parameter(Mandatory)][int]$PublicHttpsPort
     )
-    $text = Get-RafdiFunnelStatusText -TailscaleExe $TailscaleExe
+    $text = Get-LegacyFunnelStatusText -TailscaleExe $TailscaleExe
     if ($text -match 'No serve config') { return $false }
     if ($PublicHttpsPort -eq 443) {
         return ($text -match 'https://[^\s/]+(?:/|\s)')
@@ -248,7 +248,7 @@ function Test-RafdiFunnelPublicPortInUse {
     return ($text -match [regex]::Escape(":$PublicHttpsPort"))
 }
 
-function Get-RafdiHttpStatusCode {
+function Get-LegacyHttpStatusCode {
     param(
         [Parameter(Mandatory)][string]$Url,
         [ValidateSet('GET','POST')][string]$Method = 'GET',
@@ -280,13 +280,13 @@ function Get-RafdiHttpStatusCode {
     }
 }
 
-function Test-RafdiPublicAuthGuard {
+function Test-LegacyPublicAuthGuard {
     param([Parameter(Mandatory)][string]$Url)
-    $status = Get-RafdiHttpStatusCode -Url $Url -Method GET
+    $status = Get-LegacyHttpStatusCode -Url $Url -Method GET
     return ($status -eq 401)
 }
 
-function Get-RafdiSupervisorProcesses {
+function Get-LegacySupervisorProcesses {
     param([Parameter(Mandatory)][string]$SupervisorPath)
     $escaped = [regex]::Escape($SupervisorPath)
     return @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
@@ -294,21 +294,21 @@ function Get-RafdiSupervisorProcesses {
     })
 }
 
-function Register-RafdiAutoStartTask {
+function Register-LegacyAutoStartTask {
     param(
         [Parameter(Mandatory)][string]$TaskName,
         [Parameter(Mandatory)][string]$StartScript
     )
-    $identity = Get-RafdiCurrentIdentity
+    $identity = Get-LegacyCurrentIdentity
     $argument = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $StartScript + '"'
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $argument
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
     $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description 'Starts the otak-atik Rafdi Remote MCP bridge at Windows logon.' -Force | Out-Null
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description 'Starts the otak-atik Legacy Remote MCP bridge at Windows logon.' -Force | Out-Null
 }
 
-function Write-RafdiHeading {
+function Write-LegacyHeading {
     param([string]$Text)
     Write-Host ''
     Write-Host "=== $Text ===" -ForegroundColor Cyan

@@ -70,16 +70,16 @@ web_modules/
 .env.*
 !.env.example
 
-# Rafdi Remote / remote MCP machine-local secrets and runtime artifacts
+# Legacy Remote / remote MCP machine-local secrets and runtime artifacts
 auth.key
 **/auth.key
 *.tailnet.key
 *.tunnel-token
 *.tunnel-token.*
-RAFDI_REMOTE_MCP_SETUP.txt
-**/RAFDI_REMOTE_MCP_SETUP.txt
-rafdi-remote.local.json
-**/rafdi-remote.local.json
+*_REMOTE_MCP_SETUP.txt
+**/*_REMOTE_MCP_SETUP.txt
+*-remote.local.json
+**/*-remote.local.json
 tailscale-funnel.out.txt
 tailscale-funnel.err.txt
 **/tailscale-funnel.out.txt

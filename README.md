@@ -55,7 +55,7 @@ Dokumentasi jalur lama tetap ada di [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.m
 
 ## Tampilan installer
 
-Tampilan terminal akan ikut setting Windows masing-masing. Screenshot versi lama gue lepas dulu supaya nggak nampilin identitas personal.
+Tampilan terminal akan ikut setting Windows masing-masing. Untuk versi sekarang, branding cukup pakai nama project.
 
 ## Gambaran jalur utama
 

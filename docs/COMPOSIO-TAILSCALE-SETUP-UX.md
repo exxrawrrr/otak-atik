@@ -1,7 +1,7 @@
 # Composio + Tailscale User Setup UX
 
 Status: **CHAT 3 — UX CONTRACT IMPLEMENTED; STATUS/REPAIR + FRESH-MACHINE RELEASE GATES PENDING**  
-Owner branding: **Created by Rafdi D. Ulhaq — exxrawrrr**  
+Owner branding: **OTAK-ATIK Desktop**
 Target platform: **Windows 10/11**  
 Primary route:
 
@@ -49,7 +49,7 @@ Required brand header:
 ║                  OTAK-ATIK                   ║
 ║            Remote AI Setup Wizard            ║
 ║                                              ║
-║   Created by Rafdi D. Ulhaq — exxrawrrr     ║
+║   OTAK-ATIK Desktop     ║
 ╚══════════════════════════════════════════════╝
 ```
 
@@ -143,7 +143,7 @@ Screen:
 OTAK-ATIK
 Remote AI Setup Wizard
 
-Created by Rafdi D. Ulhaq — exxrawrrr
+OTAK-ATIK Desktop
 
 This setup will prepare your computer so ChatGPT can
 reach approved Remote GROWTH tools through Composio.
@@ -352,7 +352,7 @@ STEP 5 OF 5 — Final check
 ║   Your computer is ready for ChatGPT.        ║
 ╚══════════════════════════════════════════════╝
 
-Created by Rafdi D. Ulhaq — exxrawrrr
+OTAK-ATIK Desktop
 ```
 
 If the discovered tool count differs from the release contract, do not silently report success.

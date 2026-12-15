@@ -28,7 +28,7 @@ PROTECTED_PROCESS_NAMES = {
 }
 PROTECTED_CMD_PATTERNS = [
     re.compile(r"(?i)remote-growth-stable.*supervisor\.ps1"),
-    re.compile(r"(?i)RafdiRemoteMCP\\supervisor\.ps1"),
+    re.compile(r"(?i)RemoteMCP\\supervisor\.ps1"),
     re.compile(r"(?i)MCP_GATEWAY\\gateway\.py"),
     re.compile(r"(?i)windows-mcp.*--port\s+18766"),
     re.compile(r"(?i)NATIVE_CHATGPT\\native_facade\.py"),
@@ -123,7 +123,7 @@ def protected_pids() -> set[int]:
 $ports=@(17572,17573,17574,18765,18766,18768,18769)
 $result=@(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -in $ports | ForEach-Object { [int]$_.OwningProcess })
 Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-  ([string]$_.CommandLine) -like '*RafdiRemoteMCP\supervisor.ps1*' -or
+  ([string]$_.CommandLine) -like '*RemoteMCP\supervisor.ps1*' -or
   ([string]$_.CommandLine) -like '*MCP_GATEWAY\gateway.py*' -or
   (([string]$_.CommandLine) -like '*windows-mcp*' -and ([string]$_.CommandLine) -like '*--port 18766*') -or
   ([string]$_.CommandLine) -like '*NATIVE_CHATGPT\native_facade.py*' -or
@@ -364,7 +364,7 @@ $out | ConvertTo-Json -Depth 6 -Compress
     for rec in rows:
         microsoft = str(rec["task_path"]).lower().startswith("\\microsoft\\windows\\")
         action_text = " ".join(str(x) for x in rec.get("actions", []))
-        remote = bool(re.search(r"(?i)RafdiRemoteMCP|MCP_GATEWAY|windows-mcp|tailscale|Remote GROWTH", action_text + " " + str(rec.get("task_name", ""))))
+        remote = bool(re.search(r"(?i)RemoteMCP|MCP_GATEWAY|windows-mcp|tailscale|Remote GROWTH", action_text + " " + str(rec.get("task_name", ""))))
         rec["protected"] = microsoft or remote
         rec["protected_reason"] = "Microsoft Windows task" if microsoft else ("Remote GROWTH/Tailscale task" if remote else None)
     return {"ok": True, "command": "scheduled_task_inspect", "query": query, "count": len(rows), "results": rows}
@@ -439,7 +439,7 @@ $info=Get-ScheduledTaskInfo -TaskName {q(task_name)} -TaskPath {q(task_path)} -E
         return None
     microsoft = str(obj["task_path"]).lower().startswith("\\microsoft\\windows\\")
     action_text = " ".join(str(x) for x in obj.get("actions", []))
-    remote = bool(re.search(r"(?i)RafdiRemoteMCP|MCP_GATEWAY|windows-mcp|tailscale|Remote GROWTH", action_text + " " + str(obj.get("task_name", ""))))
+    remote = bool(re.search(r"(?i)RemoteMCP|MCP_GATEWAY|windows-mcp|tailscale|Remote GROWTH", action_text + " " + str(obj.get("task_name", ""))))
     obj["protected"] = microsoft or remote
     obj["protected_reason"] = "Microsoft Windows task" if microsoft else ("Remote GROWTH/Tailscale task" if remote else None)
     return obj
@@ -489,7 +489,7 @@ def action_plan(action: str, target: dict[str, Any], label: str) -> dict[str, An
         if str(task["task_path"]).lower().startswith("\\microsoft\\windows\\"):
             raise EngineError("Refusing mutation of Microsoft Windows scheduled task")
         action_text = " ".join(str(x) for x in task.get("actions", []))
-        if re.search(r"(?i)RafdiRemoteMCP|MCP_GATEWAY|windows-mcp|tailscale", action_text + " " + name):
+        if re.search(r"(?i)RemoteMCP|MCP_GATEWAY|windows-mcp|tailscale", action_text + " " + name):
             raise EngineError("Refusing mutation of Remote GROWTH/Tailscale scheduled task")
         pre = task
         if action == "enable_task" and not bool(task["enabled"]):

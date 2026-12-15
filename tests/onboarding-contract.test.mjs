@@ -109,7 +109,7 @@ test("premium terminal UI stays visual for humans and headless for automation", 
   assert.match(premium, /\$AsJson/);
   assert.match(premium, /\$DryRun/);
 
-  assert.match(tui, /Created by Rafdi D\. Ulhaq - exxrawrrr/);
+  assert.match(tui, /OTAK-ATIK Desktop/);
   assert.match(tui, /Write-OtakProgress/);
   assert.match(tui, /ACTION REQUIRED/);
   assert.match(tui, /Write-OtakActivity/);

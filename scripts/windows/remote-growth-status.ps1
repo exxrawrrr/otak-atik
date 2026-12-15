@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Brand = "Created by Rafdi D. Ulhaq - exxrawrrr"
+$Brand = "OTAK-ATIK Desktop"
 $TuiScript = Join-Path $PSScriptRoot "premium-tui.ps1"
 if (Test-Path -LiteralPath $TuiScript) { . $TuiScript }
 

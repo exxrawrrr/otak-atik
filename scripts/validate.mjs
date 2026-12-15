@@ -115,11 +115,11 @@ for (const profile of requiredProfiles) {
   else readJson(rel);
 }
 
-const forbidden = ["D:\\RAFDI_DATA", "C:\\Users\\User", "prodrive.co.id"];
+const forbidden = [/[A-Z]:\\{1,2}[A-Z0-9_-]+_DATA\b/i, /C:\\{1,2}Users\\{1,2}User\b/i, /\b[a-z0-9-]+\.co\.id\b/i];
 for (const rel of ["README.md", "docs/product/PRD.md", "config/default.json"]) {
   const body = fs.readFileSync(path.join(root, rel), "utf8");
   for (const token of forbidden) {
-    if (body.includes(token)) errors.push(`${rel}: private/project-specific token detected: ${token}`);
+    if (token.test(body)) errors.push(`${rel}: private/project-specific token detected`);
   }
 }
 

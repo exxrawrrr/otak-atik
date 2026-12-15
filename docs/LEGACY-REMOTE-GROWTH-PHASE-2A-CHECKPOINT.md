@@ -1,15 +1,17 @@
 # Phase 2A Checkpoint — Safe Public Installer Core
 
+Historical record: personal names and machine identifiers are anonymized. Names and paths here use neutral labels; old installed instances are not migrated by this edit.
+
 Date: 2026-09-29
 
-Branch: `feat/rafdi-remote-growth-stable`
+Branch: `feat/legacy-remote-growth-stable`
 
 Status: **DONE — installer core dogfooded locally; public Funnel reality test reserved for Phase 2B.**
 
 ## Artifacts added
 
 ```text
-experiments/rafdi-remote-growth/
+experiments/legacy-remote-growth/
 ├── README.md
 ├── setup.ps1
 ├── status.ps1
@@ -85,7 +87,7 @@ Verified:
 - setup rerun after uninstall re-enabled successfully;
 - bearer key remained preserved after re-enable;
 - all dogfood listeners/tasks were cleaned after testing;
-- real Rafdi Remote Stable listener on port `18765` remained online.
+- real Legacy Remote Stable listener on port `18765` remained online.
 
 ## Static validation
 
@@ -105,11 +107,11 @@ TOTAL_BAD=0
 Hardcoded private-value scan:
 
 ```text
-growth-rafdi                 0
-tail39bf37                   0
+growth-legacy                 0
+private identifier (redacted)
 trycloudflare                0
 <hardcoded-user-profile-path>  0
-rafdiulhaq001@gmail.com      0
+private identifier (redacted)
 ```
 
 Dry run:

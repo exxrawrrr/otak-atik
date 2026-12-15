@@ -196,7 +196,7 @@ The guided Windows flow now has implementation for:
 - `REPAIR.cmd` with project-owned task/runtime/Tailscale-route recovery and fail-closed security behavior;
 - repo-independent LocalAppData copies of nested helpers and the portable runtime source;
 - premium Windows Terminal presentation with OTAK-ATIK branding, progress/activity indicators, action-required panels, and safe PowerShell fallback;
-- branding locked as `Created by Rafdi D. Ulhaq - exxrawrrr`.
+- branding locked as `OTAK-ATIK Desktop`.
 
 CHAT 3 established the portable/runtime/transport evidence: an isolated runtime built from public source returned **64/64 tools**, while the production public route returned **HTTP 401 without authentication** and **64/64 tools with authentication**.
 

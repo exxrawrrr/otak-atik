@@ -9,7 +9,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$script:Brand = "Created by Rafdi D. Ulhaq - exxrawrrr"
+$script:Brand = "OTAK-ATIK Desktop"
 $script:AppName = "OTAK-ATIK"
 $script:StateSchema = 2
 $script:PublicHttpsPort = 443

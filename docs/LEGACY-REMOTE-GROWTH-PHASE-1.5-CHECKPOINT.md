@@ -1,15 +1,17 @@
-# Phase 1.5 Checkpoint — Rafdi Remote GROWTH
+# Phase 1.5 Checkpoint — Legacy Remote GROWTH
+
+Historical record: personal names and machine identifiers are anonymized. Names and paths here use neutral labels; old installed instances are not migrated by this edit.
 
 Date: 2026-09-29
 
-Branch: `feat/rafdi-remote-growth-stable`
+Branch: `feat/legacy-remote-growth-stable`
 
 Purpose: freeze real-world evidence and establish a publication safety contract before building reusable automation.
 
 ## Completed
 
 - audited the existing `otak-atik` README and research structure;
-- audited the live Rafdi Remote GROWTH scripts without reading/publishing `auth.key`;
+- audited the live Legacy Remote GROWTH scripts without reading/publishing `auth.key`;
 - documented the verified experiment;
 - documented failures, including the wrong-port Cloudflare tunnel incident;
 - documented the accepted Composio + Tailscale Funnel + Windows-MCP architecture;
@@ -54,13 +56,13 @@ The current test suite intentionally contains expectations such as:
 
 Those tests are correct for the current `main` story, but the project story is about to change.
 
-When README/current-usage documentation is updated to present `Rafdi Remote GROWTH Stable` as the author's new tested alternate/primary remote workflow, the relevant assertions and benchmark semantics must be reviewed deliberately.
+When README/current-usage documentation is updated to present `Legacy Remote GROWTH Stable` as the author's new tested alternate/primary remote workflow, the relevant assertions and benchmark semantics must be reviewed deliberately.
 
 Do not simply delete the tests to get green CI.
 
 Decide whether:
 
-1. Remote Desktop Commander remains the default generic provider while Rafdi Remote is the author's current custom workflow; or
+1. Remote Desktop Commander remains the default generic provider while Legacy Remote is the author's current custom workflow; or
 2. routing/provider metadata should gain a first-class stable custom-MCP path.
 
 That decision belongs in Phase 3 after the reusable setup exists.
@@ -69,9 +71,9 @@ That decision belongs in Phase 3 after the reusable setup exists.
 
 Phase 2 may now build automation, but it must obey:
 
-- `docs/RAFDI-REMOTE-GROWTH-PUBLICATION-GATE.md`;
-- `docs/RAFDI-REMOTE-GROWTH-PUBLIC-MANIFEST.md`;
-- `docs/decisions/ADR-RAFDI-REMOTE-TRANSPORT.md`.
+- `docs/LEGACY-REMOTE-GROWTH-PUBLICATION-GATE.md`;
+- `docs/LEGACY-REMOTE-GROWTH-PUBLIC-MANIFEST.md`;
+- `docs/decisions/ADR-LEGACY-REMOTE-TRANSPORT.md`.
 
 No live bearer token, Tailscale key, Composio credential, or author-specific hostname may be copied into executable public artifacts.
 

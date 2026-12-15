@@ -108,7 +108,7 @@ to understand MCP, ports, bearer authentication, or transport internals.
 Advanced / historical utilities are kept under:
   ADVANCED\
 
-Created by Rafdi D. Ulhaq - exxrawrrr
+OTAK-ATIK Desktop
 "@
 
 Set-Content -Path (Join-Path $target "README.txt") -Value $readme -Encoding UTF8

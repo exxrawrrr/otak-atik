@@ -1,23 +1,23 @@
 param(
-    [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'OtakAtik\RafdiRemote')
+    [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'OtakAtik\LegacyRemote')
 )
 
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
-Assert-RafdiWindows
+Assert-LegacyWindows
 
-$config = Read-RafdiConfig -InstallRoot $InstallRoot
-$authKey = Get-RafdiAuthKey -InstallRoot $InstallRoot
+$config = Read-LegacyConfig -InstallRoot $InstallRoot
+$authKey = Get-LegacyAuthKey -InstallRoot $InstallRoot
 $skipFunnel = ($config.PSObject.Properties.Name -contains 'skipFunnel') -and [bool]$config.skipFunnel
 
 $results = [ordered]@{}
 $results.Config = $true
-$results.LocalIdentity = Test-RafdiWindowsMcpIdentity -Port ([int]$config.port) -AuthKey $authKey
+$results.LocalIdentity = Test-LegacyWindowsMcpIdentity -Port ([int]$config.port) -AuthKey $authKey
 
 $supervisorPath = Join-Path $InstallRoot 'supervisor.ps1'
-$results.Supervisor = @(Get-RafdiSupervisorProcesses -SupervisorPath $supervisorPath).Count -gt 0
+$results.Supervisor = @(Get-LegacySupervisorProcesses -SupervisorPath $supervisorPath).Count -gt 0
 $results.ScheduledTask = $null -ne (Get-ScheduledTask -TaskName $config.taskName -ErrorAction SilentlyContinue)
 
-$tailscaleStatus = Get-RafdiTailscaleStatus -TailscaleExe $config.tailscaleExe
+$tailscaleStatus = Get-LegacyTailscaleStatus -TailscaleExe $config.tailscaleExe
 $results.Tailscale = $tailscaleStatus -and [string]$tailscaleStatus.BackendState -eq 'Running'
 
 if ($skipFunnel) {
@@ -25,12 +25,12 @@ if ($skipFunnel) {
     $results.PublicRejectsNoAuth = $true
     $results.PublicAuthenticatedMcp = $true
 } else {
-    $funnelText = Get-RafdiFunnelStatusText -TailscaleExe $config.tailscaleExe
+    $funnelText = Get-LegacyFunnelStatusText -TailscaleExe $config.tailscaleExe
     $expectedBase = $config.publicMcpUrl -replace '/mcp$',''
     $results.Funnel = ($funnelText -match [regex]::Escape($expectedBase)) -and
         ($funnelText -match [regex]::Escape("127.0.0.1:$($config.port)"))
 
-    $results.PublicRejectsNoAuth = Test-RafdiPublicAuthGuard -Url $config.publicMcpUrl
+    $results.PublicRejectsNoAuth = Test-LegacyPublicAuthGuard -Url $config.publicMcpUrl
 
     $payload = @{
         jsonrpc = '2.0'
@@ -46,11 +46,11 @@ if ($skipFunnel) {
         }
     } | ConvertTo-Json -Depth 8 -Compress
 
-    $publicStatus = Get-RafdiHttpStatusCode -Url $config.publicMcpUrl -Method POST -BearerToken $authKey -Body $payload
+    $publicStatus = Get-LegacyHttpStatusCode -Url $config.publicMcpUrl -Method POST -BearerToken $authKey -Body $payload
     $results.PublicAuthenticatedMcp = ($publicStatus -eq 200)
 }
 
-Write-RafdiHeading 'Rafdi Remote test'
+Write-LegacyHeading 'Legacy Remote test'
 foreach ($key in $results.Keys) {
     $value = [bool]$results[$key]
     $label = if ($value) { 'PASS' } else { 'FAIL' }

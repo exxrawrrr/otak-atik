@@ -1,8 +1,10 @@
-# Rafdi Remote GROWTH — Experimental Windows Installer
+# Legacy Remote GROWTH — Experimental Windows Installer
+
+New experimental installs use neutral default paths and task names. For an existing legacy installation, use its already-installed commands or explicitly supply its actual install root/task name. No automatic migration is performed.
 
 > Status: **Phase 2B public path verified on one real Windows machine; clean-machine reproducibility is still pending.**
 >
-> This package is not claiming universal production readiness yet. It is the sanitized, reusable version of the real experiment documented in `docs/RAFDI-REMOTE-GROWTH.md`.
+> This package is not claiming universal production readiness yet. It is the sanitized, reusable version of the real experiment documented in `docs/LEGACY-REMOTE-GROWTH.md`.
 
 ## What this installs
 
@@ -97,14 +99,14 @@ powershell -ExecutionPolicy Bypass -File .\setup.ps1 -InstallPrerequisites
 Default runtime directory:
 
 ```text
-%LOCALAPPDATA%\OtakAtik\RafdiRemote
+%LOCALAPPDATA%\OtakAtik\LegacyRemote
 ```
 
 Defaults:
 
 - local MCP port: `18765`
 - public Tailscale HTTPS port: `8443`
-- logon task: `OtakAtik Rafdi Remote AutoStart`
+- logon task: `OtakAtik Legacy Remote AutoStart`
 
 Port `8443` is used instead of `443` by default to reduce the chance of colliding with an existing Funnel on the machine.
 
@@ -153,7 +155,7 @@ Create a **new Custom MCP** in Composio with:
 To put the token on the Windows clipboard without printing it:
 
 ```powershell
-Get-Content -Raw "$env:LOCALAPPDATA\OtakAtik\RafdiRemote\auth.key" | Set-Clipboard
+Get-Content -Raw "$env:LOCALAPPDATA\OtakAtik\LegacyRemote\auth.key" | Set-Clipboard
 ```
 
 Do not paste the token into issues, README screenshots, chat logs, or GitHub.
@@ -163,7 +165,7 @@ Do not paste the token into issues, README screenshots, chat logs, or GitHub.
 ### Status
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\OtakAtik\RafdiRemote\status.ps1"
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\OtakAtik\LegacyRemote\status.ps1"
 ```
 
 Reports:
@@ -179,7 +181,7 @@ Reports:
 ### Test
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\OtakAtik\RafdiRemote\test.ps1"
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\OtakAtik\LegacyRemote\test.ps1"
 ```
 
 Checks:
@@ -197,7 +199,7 @@ The bearer token is kept in memory and is not printed.
 ### Repair
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\OtakAtik\RafdiRemote\repair.ps1"
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\OtakAtik\LegacyRemote\repair.ps1"
 ```
 
 Repair is conservative.
@@ -214,7 +216,7 @@ If the local port belongs to an unknown/unverified process, repair stops with an
 ### Safe disable / uninstall
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\OtakAtik\RafdiRemote\uninstall.ps1"
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\OtakAtik\LegacyRemote\uninstall.ps1"
 ```
 
 This:
@@ -241,8 +243,8 @@ Maintainers can test local lifecycle without public exposure:
 powershell -ExecutionPolicy Bypass -File .\setup.ps1 \
   -Port 28767 \
   -PublicHttpsPort 10000 \
-  -InstallRoot "$env:LOCALAPPDATA\OtakAtik\RafdiRemoteDogfood" \
-  -TaskName "OtakAtik Rafdi Remote Dogfood" \
+  -InstallRoot "$env:LOCALAPPDATA\OtakAtik\LegacyRemoteDogfood" \
+  -TaskName "OtakAtik Legacy Remote Dogfood" \
   -SkipFunnel
 ```
 
@@ -284,7 +286,7 @@ On an isolated public test path, while the live Stable endpoint stayed online:
 - the complete public test suite passed from Remote Desktop Commander after Windows-host detection was hardened for PowerShell hosts that do not populate `$env:OS`;
 - the full package `test.ps1` suite passed again after recovery.
 
-The existing Rafdi Remote GROWTH Stable connection already proves the same ChatGPT → Composio Custom MCP → Tailscale Funnel → Windows-MCP architecture in real daily use.
+The existing Legacy Remote GROWTH Stable connection already proves the same ChatGPT → Composio Custom MCP → Tailscale Funnel → Windows-MCP architecture in real daily use.
 
 Creating a **second temporary Composio Custom MCP entry** for the isolated Phase 2B endpoint is not automated here because the Composio tools currently available in chat do not expose creation/editing of Composio's own Custom MCP entries. The package ships the exact dashboard setup fields instead of pretending that UI step happened.
 

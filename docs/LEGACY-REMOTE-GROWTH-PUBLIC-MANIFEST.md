@@ -1,4 +1,6 @@
-# Rafdi Remote GROWTH — Public Artifact Manifest
+# Legacy Remote GROWTH — Public Artifact Manifest
+
+Historical record: personal names and machine identifiers are anonymized. Names and paths here use neutral labels; old installed instances are not migrated by this edit.
 
 Status: **FROZEN FOR PHASE 2 IMPLEMENTATION**
 
@@ -9,7 +11,7 @@ The repository package must be a **sanitized generator/reimplementation**, not a
 ## Intended public tree
 
 ```text
-experiments/rafdi-remote-growth/
+experiments/legacy-remote-growth/
 ├── README.md
 ├── setup.ps1
 ├── status.ps1

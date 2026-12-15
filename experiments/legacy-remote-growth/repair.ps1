@@ -1,13 +1,13 @@
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
 param(
-    [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'OtakAtik\RafdiRemote')
+    [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'OtakAtik\LegacyRemote')
 )
 
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
-Assert-RafdiWindows
+Assert-LegacyWindows
 
-$config = Read-RafdiConfig -InstallRoot $InstallRoot
-$authKey = Get-RafdiAuthKey -InstallRoot $InstallRoot
+$config = Read-LegacyConfig -InstallRoot $InstallRoot
+$authKey = Get-LegacyAuthKey -InstallRoot $InstallRoot
 $supervisorPath = Join-Path $InstallRoot 'supervisor.ps1'
 $startPath = Join-Path $InstallRoot 'start.ps1'
 $port = [int]$config.port
@@ -16,17 +16,17 @@ if (Test-Path -LiteralPath (Join-Path $InstallRoot 'disabled.flag')) {
     throw 'This installation is disabled. Re-run setup.ps1 to explicitly re-enable it.'
 }
 
-Write-RafdiHeading 'Rafdi Remote repair'
+Write-LegacyHeading 'Legacy Remote repair'
 
-$ownerPid = Get-RafdiPortOwnerPid -Port $port
-if ($ownerPid -and -not (Test-RafdiWindowsMcpIdentity -Port $port -AuthKey $authKey)) {
-    $cmd = Get-RafdiProcessCommandLine -ProcessId $ownerPid
+$ownerPid = Get-LegacyPortOwnerPid -Port $port
+if ($ownerPid -and -not (Test-LegacyWindowsMcpIdentity -Port $port -AuthKey $authKey)) {
+    $cmd = Get-LegacyProcessCommandLine -ProcessId $ownerPid
     throw "Port $port is occupied by an unverified process. Repair refuses to touch it. PID=$ownerPid CommandLine=$cmd"
 }
 
-$supervisors = @(Get-RafdiSupervisorProcesses -SupervisorPath $supervisorPath)
+$supervisors = @(Get-LegacySupervisorProcesses -SupervisorPath $supervisorPath)
 if ($supervisors.Count -eq 0) {
-    if ($PSCmdlet.ShouldProcess($supervisorPath, 'Start Rafdi Remote supervisor')) {
+    if ($PSCmdlet.ShouldProcess($supervisorPath, 'Start Legacy Remote supervisor')) {
         Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @(
             '-NoProfile',
             '-ExecutionPolicy','Bypass',
@@ -38,7 +38,7 @@ if ($supervisors.Count -eq 0) {
 $healthy = $false
 for ($i = 0; $i -lt 12; $i++) {
     Start-Sleep -Seconds 2
-    if (Test-RafdiWindowsMcpIdentity -Port $port -AuthKey $authKey) {
+    if (Test-LegacyWindowsMcpIdentity -Port $port -AuthKey $authKey) {
         $healthy = $true
         break
     }
@@ -49,18 +49,18 @@ if (-not $healthy) {
 
 if (-not (Get-ScheduledTask -TaskName $config.taskName -ErrorAction SilentlyContinue)) {
     if ($PSCmdlet.ShouldProcess($config.taskName, 'Recreate logon Scheduled Task')) {
-        Register-RafdiAutoStartTask -TaskName $config.taskName -StartScript $startPath
+        Register-LegacyAutoStartTask -TaskName $config.taskName -StartScript $startPath
     }
 }
 
-$tailscaleStatus = Get-RafdiTailscaleStatus -TailscaleExe $config.tailscaleExe
+$tailscaleStatus = Get-LegacyTailscaleStatus -TailscaleExe $config.tailscaleExe
 if (-not $tailscaleStatus -or [string]$tailscaleStatus.BackendState -ne 'Running') {
     throw 'Tailscale is not running/logged in. Repair will not attempt account login.'
 }
 
 $skipFunnel = ($config.PSObject.Properties.Name -contains 'skipFunnel') -and [bool]$config.skipFunnel
 if (-not $skipFunnel) {
-    $funnelText = Get-RafdiFunnelStatusText -TailscaleExe $config.tailscaleExe
+    $funnelText = Get-LegacyFunnelStatusText -TailscaleExe $config.tailscaleExe
     $expectedBase = $config.publicMcpUrl -replace '/mcp$',''
     $funnelOk = ($funnelText -match [regex]::Escape($expectedBase)) -and
         ($funnelText -match [regex]::Escape("127.0.0.1:$port"))

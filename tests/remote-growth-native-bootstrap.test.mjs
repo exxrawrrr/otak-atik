@@ -29,8 +29,8 @@ test("native tunnel setup keeps identity and secrets out of repository paths", (
   assert.match(setup, /CONTROL_PLANE_/);
   assert.match(setup, /ConvertFrom-SecureString/);
   assert.match(setup, /SHA256SUMS\.txt/);
-  assert.doesNotMatch(setup, /D:\\RAFDI_DATA/i);
-  assert.doesNotMatch(run, /D:\\RAFDI_DATA/i);
+  assert.doesNotMatch(setup, /[A-Z]:\\[A-Z0-9_-]+_DATA\b/i);
+  assert.doesNotMatch(run, /[A-Z]:\\[A-Z0-9_-]+_DATA\b/i);
   assert.doesNotMatch(setup, /plugin_asdk_app_[0-9a-f]{32}/i);
 });
 

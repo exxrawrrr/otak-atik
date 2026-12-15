@@ -124,7 +124,7 @@ Updated: **2026-10-03**
 - [x] define 64-tool acceptance target
 - [x] define START / STATUS / REPAIR launcher responsibilities
 - [x] define resumable onboarding state and human-readable error states
-- [x] lock branding: `Created by Rafdi D. Ulhaq — exxrawrrr`
+- [x] lock branding: `OTAK-ATIK Desktop`
 
 UX contract: [docs/COMPOSIO-TAILSCALE-SETUP-UX.md](docs/COMPOSIO-TAILSCALE-SETUP-UX.md)
 
