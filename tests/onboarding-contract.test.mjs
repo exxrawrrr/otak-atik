@@ -80,7 +80,9 @@ test("Windows user release bootstraps from START and remains repo-independent", 
   assert.match(start, /%\*/);
 
   assert.match(premium, /scripts\\install\.ps1/i);
-  assert.match(premium, /\.otak-atik\\windows\\setup-wizard\.ps1/i);
+  assert.match(premium, /\.otak-atik\\windows\\laba-laba\\setup\.ps1/i);
+  assert.match(premium, /laba-laba\\status\.ps1/i);
+  assert.match(premium, /laba-laba\\repair\.ps1/i);
 
   assert.match(installer, /premium-launcher\.ps1/i);
   assert.match(installer, /-Mode Start %\*/);

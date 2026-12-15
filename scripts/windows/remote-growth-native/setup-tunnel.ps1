@@ -1,12 +1,19 @@
 param(
   [string]$McpServerUrl = 'http://127.0.0.1:18768/mcp',
   [string]$ProfileName = 'remote-growth-native',
-  [string]$TunnelClientVersion = 'v0.0.15',
+  [string]$TunnelClientVersion = 'v0.0.23',
+  [string]$LocalRoot = (Join-Path $env:LOCALAPPDATA 'otak-atik\remote-growth-native'),
+  [string]$HealthListenAddress = '127.0.0.1:18769',
+  [string]$TunnelId = '',
+  [securestring]$RuntimeApiKey,
+  [string]$McpAuthorizationFile = '',
+  [switch]$NonInteractive,
+  [switch]$NoOpenBrowser,
   [switch]$PersistEncryptedRuntimeKey
 )
 
 $ErrorActionPreference = 'Stop'
-$LocalRoot = Join-Path $env:LOCALAPPDATA 'otak-atik\remote-growth-native'
+. (Join-Path $PSScriptRoot 'profile-auth.ps1')
 $BinDir = Join-Path $LocalRoot 'bin'
 $ProfileDir = Join-Path $LocalRoot 'profiles'
 $SecretDir = Join-Path $LocalRoot 'secrets'
@@ -14,6 +21,12 @@ $DownloadDir = Join-Path $LocalRoot 'downloads'
 $ConfigPath = Join-Path $LocalRoot 'config.json'
 $SecretPath = Join-Path $SecretDir 'runtime-api-key.dpapi'
 
+# Reject missing unattended inputs before creating or changing files.
+if ($NonInteractive -and (-not $TunnelId -or -not $RuntimeApiKey)) { throw 'TunnelId and RuntimeApiKey are required in non-interactive mode.' }
+if ($TunnelId -and $TunnelId -notmatch '^tunnel_[A-Za-z0-9_-]+$') { throw 'Tunnel ID format is invalid.' }
+if ($ProfileName -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$') { throw 'Invalid profile name.' }
+if ($McpAuthorizationFile -and -not (Test-Path -LiteralPath $McpAuthorizationFile -PathType Leaf)) { throw 'MCP authorization reference file does not exist.' }
+if ($McpServerUrl -notmatch '^http://127\.0\.0\.1:[0-9]+/mcp$' -or $HealthListenAddress -notmatch '^127\.0\.0\.1:[0-9]+$') { throw 'Only loopback MCP and health endpoints are supported by this Windows setup.' }
 New-Item -ItemType Directory -Force -Path $LocalRoot,$BinDir,$ProfileDir,$SecretDir,$DownloadDir | Out-Null
 
 $Exe = Join-Path $BinDir 'tunnel-client.exe'
@@ -42,12 +55,25 @@ if (-not (Test-Path $Exe)) {
   Copy-Item $DownloadedExe.FullName $Exe -Force
 }
 
-$TunnelId = Read-Host 'OpenAI Tunnel ID (tunnel_...)'
+if (-not $TunnelId -and -not $NonInteractive -and -not $NoOpenBrowser) {
+  Write-Host 'Opening OpenAI Tunnels and Runtime API Keys. Create/select a tunnel and a restricted runtime key with Tunnels Read + Use.' -ForegroundColor Cyan
+  Start-Process 'https://platform.openai.com/settings/organization/tunnels'
+  Start-Process 'https://platform.openai.com/settings/organization/api-keys'
+}
+
+if (-not $TunnelId) {
+  if ($NonInteractive) { throw 'TunnelId is required in non-interactive mode.' }
+  $TunnelId = Read-Host 'OpenAI Tunnel ID (tunnel_...)'
+}
 if ($TunnelId -notmatch '^tunnel_[A-Za-z0-9_-]+$') {
   throw 'Tunnel ID format is invalid.'
 }
 
-$RuntimeSecure = Read-Host 'OpenAI Runtime API Key (hidden; never committed)' -AsSecureString
+$RuntimeSecure = $RuntimeApiKey
+if (-not $RuntimeSecure) {
+  if ($NonInteractive) { throw 'RuntimeApiKey is required in non-interactive mode.' }
+  $RuntimeSecure = Read-Host 'OpenAI Runtime API Key (hidden; never committed)' -AsSecureString
+}
 $Ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($RuntimeSecure)
 $RuntimePlain = $null
 
@@ -57,23 +83,19 @@ try {
 
   $env:CONTROL_PLANE_API_KEY = $RuntimePlain
 
-  & $Exe init --sample sample_mcp_remote_no_auth --profile $ProfileName --profile-dir $ProfileDir --tunnel-id $TunnelId --mcp-server-url $McpServerUrl --health-listen-addr 127.0.0.1:18769 --force
+  & $Exe init --sample sample_mcp_remote_no_auth --profile $ProfileName --profile-dir $ProfileDir --tunnel-id $TunnelId --mcp-server-url $McpServerUrl --health-listen-addr $HealthListenAddress --control-plane-api-key-ref 'env:CONTROL_PLANE_API_KEY' --force
   if ($LASTEXITCODE -ne 0) { throw "tunnel-client init failed with exit code $LASTEXITCODE." }
 
   $ProfilePath = Join-Path $ProfileDir "$ProfileName.yaml"
   if (-not (Test-Path $ProfilePath)) { throw 'Tunnel profile was not created.' }
 
   $ProfileText = Get-Content -Raw $ProfilePath
-  $ProfileText = [regex]::Replace(
-    $ProfileText,
-    ('(?m)^(\\s*api' + '_key:)\\s*.+?$'),
-    ('$1 env:CONTROL_PLANE_' + 'API_KEY'),
-    1
-  )
+  $ProfileText = Set-TunnelProfileAuthReference -ProfileText $ProfileText -RuntimePlain $RuntimePlain -McpAuthorizationFile $McpAuthorizationFile
   [IO.File]::WriteAllText($ProfilePath,$ProfileText,(New-Object Text.UTF8Encoding($false)))
 
   if ($PersistEncryptedRuntimeKey) {
-    $RuntimeSecure | ConvertFrom-SecureString | Set-Content $SecretPath -Encoding ASCII
+    $RuntimeSecure | ConvertFrom-SecureString | Set-Content -LiteralPath $SecretPath -Encoding ASCII -NoNewline
+    Protect-TunnelCredentialFile -Path $SecretPath
   } else {
     Remove-Item $SecretPath -Force -ErrorAction SilentlyContinue
   }
@@ -83,8 +105,8 @@ try {
     profile_dir = $ProfileDir
     tunnel_client_path = $Exe
     mcp_server_url = $McpServerUrl
-    health_url = 'http://127.0.0.1:18769/healthz'
-    ready_url = 'http://127.0.0.1:18769/readyz'
+    health_url = "http://$HealthListenAddress/healthz"
+    ready_url = "http://$HealthListenAddress/readyz"
     encrypted_runtime_key_saved = [bool]$PersistEncryptedRuntimeKey
   }
   $Config | ConvertTo-Json -Depth 4 | Set-Content $ConfigPath -Encoding UTF8

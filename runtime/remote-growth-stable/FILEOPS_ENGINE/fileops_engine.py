@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import argparse
 import fnmatch
@@ -351,10 +351,15 @@ def hash_manifest(raw: str, include_sha256: bool, max_entries: int) -> dict[str,
     }
 
 def archive_create(paths: list[str], output_raw: str) -> dict[str, Any]:
-    if not paths:
-        raise EngineError("At least one source path is required")
     output = canonical(output_raw)
     assert_allowed(output, mutation=True)
+    return _archive_create_verified(paths, output)
+
+
+def _archive_create_verified(paths: list[str], output: Path) -> dict[str, Any]:
+    # Internal caller must validate destination before entering this helper.
+    if not paths:
+        raise EngineError("At least one source path is required")
     if output.suffix.lower() != ".zip":
         raise EngineError("Output archive must end with .zip")
     if output.exists():
@@ -717,10 +722,16 @@ def workspace_backup(raw: str, label: str) -> dict[str, Any]:
         raise EngineError(f"Workspace not found: {source}")
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     safe_label = "".join(c if c.isalnum() or c in "._-" else "-" for c in label.strip())[:50] or "backup"
-    backup_dir = BACKUP_ROOT / timestamp
-    backup_dir.mkdir(parents=True, exist_ok=True)
+    # Use an engine-owned, unique output directory, not a caller-chosen path.
+    backup_root = canonical(BACKUP_ROOT)
+    backup_dir = backup_root / f"{timestamp}-{uuid.uuid4().hex[:8]}"
+    if canonical(backup_dir) != backup_dir or not is_relative_to(backup_dir, backup_root):
+        raise EngineError("Unsafe internal backup destination")
+    if source.is_dir() and is_relative_to(backup_dir, source):
+        raise EngineError("Backup destination cannot be inside its source")
+    backup_dir.mkdir(parents=True, exist_ok=False)
     output = backup_dir / f"{source.name}-{safe_label}.zip"
-    result = archive_create([str(source)], str(output))
+    result = _archive_create_verified([str(source)], output)
     manifest = hash_manifest(str(source), include_sha256=True, max_entries=MAX_MANIFEST_ENTRIES)
     manifest_file = backup_dir / f"{source.name}-{safe_label}.manifest.json"
     manifest_file.write_text(json.dumps(manifest, indent=2, ensure_ascii=True), encoding="utf-8")

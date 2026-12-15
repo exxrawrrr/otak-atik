@@ -9,6 +9,10 @@ param(
   [switch]$LocalOnly,
   [switch]$NoClear,
   [switch]$ResetState,
+  [switch]$EnableFullAccess,
+  [switch]$SkipAuthentication,
+  [switch]$NoOpenBrowser,
+  [switch]$CheckPrerequisites,
   [string]$InstallRoot = ""
 )
 
@@ -42,6 +46,8 @@ function Get-RelaunchArguments {
   if ($LocalOnly) { $args += "-LocalOnly" }
   if ($NoClear) { $args += "-NoClear" }
   if ($ResetState) { $args += "-ResetState" }
+  if ($EnableFullAccess) { $args += "-EnableFullAccess" }
+  if ($SkipAuthentication) { $args += "-SkipAuthentication" }
   if ($InstallRoot) { $args += @("-InstallRoot",$InstallRoot) }
   return $args
 }
@@ -77,6 +83,30 @@ function Start-PremiumTerminal {
   return $true
 }
 
+# Packaged START calls the product wizard directly; no legacy bootstrap before consent.
+if ($Mode -eq 'Start' -and ($BootstrapRoot -or $DryRun -or $CheckPrerequisites)) {
+  $sourceWizard = Join-Path $PSScriptRoot 'laba-laba\setup.ps1'
+  if (-not (Test-Path -LiteralPath $sourceWizard)) { throw 'Extract the complete ZIP before running START.cmd.' }
+  try {
+    & $sourceWizard -DryRun:$DryRun -CheckPrerequisites:$CheckPrerequisites -NonInteractive:$NonInteractive -AsJson:$AsJson -EnableFullAccess:$EnableFullAccess -SkipAuthentication:$SkipAuthentication -NoOpenBrowser:$NoOpenBrowser
+    exit $LASTEXITCODE
+  } catch {
+    if ($AsJson) { [ordered]@{ok=$false;error=$_.Exception.Message;action='Review the error and run START again or REPAIR.'}|ConvertTo-Json -Compress }
+    else { Write-Host ('SETUP PAUSED: '+$_.Exception.Message) -ForegroundColor Yellow }
+    if (-not (Test-HeadlessMode)) { [void](Read-Host 'Press ENTER to close') }
+    exit 1
+  }
+}
+
+# A dry run must never bootstrap, install, repair, or alter the user's machine.
+if ($DryRun) {
+  if ($Mode -ne 'Start') { throw 'DryRun is supported only for START; use STATUS for read-only diagnostics.' }
+  $sourceWizard = Join-Path $PSScriptRoot 'laba-laba\setup.ps1'
+  if (-not (Test-Path -LiteralPath $sourceWizard)) { throw 'LABA-LABA setup script is missing from this package.' }
+  & $sourceWizard -DryRun -NonInteractive:$NonInteractive -AsJson:$AsJson -EnableFullAccess:$EnableFullAccess -SkipAuthentication:$SkipAuthentication
+  exit $LASTEXITCODE
+}
+
 $headless = Test-HeadlessMode
 
 function Exit-Premium {
@@ -110,13 +140,13 @@ if (Get-Command Initialize-OtakTui -ErrorAction SilentlyContinue) {
 }
 
 if ($Mode -eq "Start") {
-  $installedWizard = Join-Path $HOME ".otak-atik\windows\setup-wizard.ps1"
+  $installedWizard = Join-Path $HOME ".otak-atik\windows\laba-laba\setup.ps1"
 
   if ($BootstrapRoot) {
     $bootstrap = Join-Path $BootstrapRoot "scripts\install.ps1"
     if (-not (Test-Path -LiteralPath $bootstrap)) {
       if (Get-Command Write-OtakLogo -ErrorAction SilentlyContinue) {
-        Write-OtakLogo -Subtitle "REMOTE AI x COMPOSIO SETUP" -Mode "BOOTSTRAP"
+        Write-OtakLogo -Subtitle "LABA-LABA DESKTOP" -Mode "BOOTSTRAP"
         Write-OtakNotice -Title "INSTALLER INCOMPLETE" -Lines @(
           "The extracted release folder is missing required files.",
           "Extract the full ZIP, then run START.cmd again."
@@ -128,10 +158,14 @@ if ($Mode -eq "Start") {
     }
 
     if (Get-Command Write-OtakLogo -ErrorAction SilentlyContinue) {
-      Write-OtakLogo -Subtitle "REMOTE AI x COMPOSIO SETUP" -Mode "BOOTSTRAP"
+      Write-OtakLogo -Subtitle "LABA-LABA DESKTOP" -Mode "BOOTSTRAP"
       Write-OtakStatus -Kind "INFO" -Message "Preparing the durable local installation..."
     }
 
+    # Check the source package's instance endpoints before writing launcher files.
+    . (Join-Path $BootstrapRoot 'scripts\windows\laba-laba\common.ps1')
+    $preflightPaths = Get-LabaPaths
+    Assert-LabaProductPorts -Paths $preflightPaths -RuntimeSourceRoot (Join-Path $BootstrapRoot 'runtime\remote-growth-stable')
     & $bootstrap -NoOpenSetupPages
     if ($LASTEXITCODE -ne 0) {
       if (Get-Command Write-OtakStatus -ErrorAction SilentlyContinue) {
@@ -156,17 +190,18 @@ if ($Mode -eq "Start") {
   $wizardParams = @{}
   if ($DryRun) { $wizardParams.DryRun = $true }
   if ($NonInteractive) { $wizardParams.NonInteractive = $true }
-  if ($NoClear) { $wizardParams.NoClear = $true }
-  if ($ResetState) { $wizardParams.ResetState = $true }
+  if ($AsJson) { $wizardParams.AsJson = $true }
+  if ($EnableFullAccess) { $wizardParams.EnableFullAccess = $true }
+  if ($SkipAuthentication) { $wizardParams.SkipAuthentication = $true }
 
   & $installedWizard @wizardParams
   Exit-Premium -Code $LASTEXITCODE
 }
 
 $targetScript = if ($Mode -eq "Status") {
-  Join-Path $PSScriptRoot "remote-growth-status.ps1"
+  Join-Path $PSScriptRoot "laba-laba\status.ps1"
 } else {
-  Join-Path $PSScriptRoot "remote-growth-repair.ps1"
+  Join-Path $PSScriptRoot "laba-laba\repair.ps1"
 }
 
 if (-not (Test-Path -LiteralPath $targetScript)) {
@@ -183,11 +218,7 @@ if (-not (Test-Path -LiteralPath $targetScript)) {
 }
 
 $targetParams = @{}
-if ($InstallRoot) { $targetParams.InstallRoot = $InstallRoot }
-if ($LocalOnly) { $targetParams.LocalOnly = $true }
-if ($NonInteractive) { $targetParams.NonInteractive = $true }
 if ($AsJson) { $targetParams.AsJson = $true }
-if ($NoClear) { $targetParams.NoClear = $true }
 
 & $targetScript @targetParams
 Exit-Premium -Code $LASTEXITCODE

@@ -9,6 +9,8 @@ param(
   [ValidateSet(443,8443,10000)][int]$PublicHttpsPort = 443,
   [string]$TaskName = "OtakAtik Remote GROWTH Stable",
   [switch]$InstallPrerequisites,
+  [switch]$FullAccess,
+  [switch]$RotateCredential,
   [switch]$Force,
   [switch]$DryRun,
   [switch]$NoStart,
@@ -37,17 +39,13 @@ function New-BearerKey {
 }
 
 function Protect-CurrentUserFile {
-  param([string]$Path)
-  $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-  $acl = New-Object Security.AccessControl.FileSecurity
-  $acl.SetAccessRuleProtection($true, $false)
-  $rule = New-Object Security.AccessControl.FileSystemAccessRule(
-    $identity,
-    [Security.AccessControl.FileSystemRights]::FullControl,
-    [Security.AccessControl.AccessControlType]::Allow
-  )
-  $acl.AddAccessRule($rule)
-  Set-Acl -LiteralPath $Path -AclObject $acl
+  param([Parameter(Mandatory)][string]$Path)
+  $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+  $acl = [IO.File]::GetAccessControl($Path,[Security.AccessControl.AccessControlSections]::Access)
+  $acl.SetAccessRuleProtection($true,$false)
+  foreach ($rule in @($acl.GetAccessRules($true,$false,[Security.Principal.SecurityIdentifier]))) { [void]$acl.RemoveAccessRuleSpecific($rule) }
+  $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid,'FullControl','Allow')))
+  [IO.File]::SetAccessControl($Path,$acl)
 }
 
 function Get-PublicUrl {
@@ -63,6 +61,22 @@ if ([System.Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
 
 if (-not (Test-Path -LiteralPath $SourceRuntimeRoot)) {
   throw "Runtime source not found: $SourceRuntimeRoot"
+}
+
+# Reject conflicts before dependency installation or any runtime mutation.
+if (-not $DryRun) {
+  . (Join-Path $SourceRuntimeRoot 'port-ownership.ps1')
+  $candidateSupervisor = Join-Path $InstallRoot 'supervisor.ps1'
+  Assert-InstancePorts -Endpoints @(
+    @{Port=$GatewayPort;Path=(Join-Path $InstallRoot 'app\MCP_GATEWAY\gateway.py')},
+    @{Port=$UpstreamPort;Path=(Join-Path $InstallRoot '.venv\Scripts\windows-mcp.exe')}
+  )
+  if (-not $SkipAutoStartTask) {
+    $existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    if ($existingTask -and -not (Test-InstanceRuntimeTask -Task $existingTask -InstallRoot $InstallRoot)) {
+      throw 'Scheduled task name already belongs to another installation.'
+    }
+  }
 }
 
 $winget = Resolve-Exe "winget.exe"
@@ -121,6 +135,7 @@ if ($DryRun) {
   Write-Host ("Tailscale DNS  : " + $(if ($TailscaleDnsName) { "<provided>" } else { "<not provided>" }))
   Write-Host "Would create an isolated Python 3.14 environment and install pinned dependencies."
   Write-Host "Would generate/preserve a local bearer key without printing it."
+  Write-Host ("Access mode     : " + $(if ($FullAccess) { "FULL (all mounted filesystem drives)" } else { "SCOPED (user folders)" }))
   Write-Host $(if ($SkipAutoStartTask) { "Would skip auto-start task registration." } else { "Would create a current-user auto-start task." })
   Write-Host "Would require authenticated tools/list == 64 before reporting runtime ready."
   exit 0
@@ -148,19 +163,26 @@ if (-not (Test-Path -LiteralPath $WindowsMcpExe)) {
   throw "windows-mcp executable was not created in the isolated runtime."
 }
 
-if ($Force -or -not (Test-Path -LiteralPath $AuthFile)) {
+if ($RotateCredential -or -not (Test-Path -LiteralPath $AuthFile)) {
   New-BearerKey | Set-Content -NoNewline -LiteralPath $AuthFile -Encoding ASCII
   Protect-CurrentUserFile -Path $AuthFile
 }
 
 $roots = @()
-foreach ($candidate in @(
-  $HOME,
-  (Join-Path $HOME "Desktop"),
-  (Join-Path $HOME "Documents"),
-  (Join-Path $HOME "Downloads"),
-  (Join-Path $HOME "OneDrive\Documents")
-)) {
+$rootCandidates = if ($FullAccess) {
+  @(Get-PSDrive -PSProvider FileSystem -ErrorAction Stop |
+    Where-Object { $_.Root -and (Test-Path -LiteralPath $_.Root) } |
+    ForEach-Object { $_.Root })
+} else {
+  @(
+    $HOME,
+    (Join-Path $HOME "Desktop"),
+    (Join-Path $HOME "Documents"),
+    (Join-Path $HOME "Downloads"),
+    (Join-Path $HOME "OneDrive\Documents")
+  )
+}
+foreach ($candidate in $rootCandidates) {
   if ($candidate -and (Test-Path -LiteralPath $candidate) -and $roots -notcontains $candidate) {
     $roots += $candidate
   }
@@ -195,6 +217,7 @@ $config = [ordered]@{
   upstreamPort = $UpstreamPort
   publicHttpsPort = $PublicHttpsPort
   taskName = $TaskName
+  accessMode = $(if ($FullAccess) { "full" } else { "scoped" })
   allowedRoots = $roots
   expectedTools = 64
   createdAt = if (Test-Path -LiteralPath $ConfigPath) {
@@ -208,21 +231,31 @@ Copy-Item -LiteralPath (Join-Path $AppRoot "supervisor.ps1") -Destination $Super
 
 if (-not $SkipAutoStartTask) {
   $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-  $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $SupervisorPath + '"')
+  $taskHost = Join-Path $AppRoot 'task-host.py'
+  $pythonw = Join-Path $VenvRoot 'Scripts\pythonw.exe'
+  if (-not (Test-Path -LiteralPath $pythonw) -or -not (Test-Path -LiteralPath $taskHost)) { throw 'Runtime task host is missing.' }
+  $action = New-ScheduledTaskAction -Execute $pythonw -Argument ('"' + $taskHost + '"') -WorkingDirectory $InstallRoot
   $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity
-  $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+  # IgnoreNew prevents duplicate supervisors. A periodic trigger covers unexpected
+  # termination where Task Scheduler's RestartOnFailure does not fire.
+  $watchdog = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
+  $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
   $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel Limited
-  Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description "Starts the portable OTAK-ATIK Remote GROWTH Stable runtime at logon." -Force | Out-Null
+  Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($trigger,$watchdog) -Settings $settings -Principal $principal -Description "Starts the portable OTAK-ATIK Remote GROWTH Stable runtime at logon." -Force | Out-Null
 }
 
 if (-not $NoStart) {
-  $escaped = [regex]::Escape($SupervisorPath)
+  . (Join-Path $AppRoot 'port-ownership.ps1')
   $existing = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-    $_.Name -eq "powershell.exe" -and [string]$_.CommandLine -match $escaped
+    Test-InstanceSupervisorProcess -Process $_ -ExpectedPath $SupervisorPath
   })
   if ($existing.Count -eq 0) {
-    $quotedSupervisor = '"' + $SupervisorPath.Replace('"','') + '"'
-    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @("-NoProfile","-ExecutionPolicy","Bypass","-File",$quotedSupervisor)
+    if (-not $SkipAutoStartTask) {
+      Start-ScheduledTask -TaskName $TaskName
+    } else {
+      $quotedSupervisor = '"' + $SupervisorPath.Replace('"','') + '"'
+      Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @('-NoProfile','-NonInteractive','-File',$quotedSupervisor)
+    }
   }
 
   $verified = $false
@@ -245,7 +278,11 @@ if (-not $NoStart) {
   }
 }
 
-Write-Host "Remote GROWTH Stable local runtime: READY (64 tools verified)" -ForegroundColor Green
+if ($NoStart) {
+  Write-Host 'Remote GROWTH Stable local runtime: INSTALLED (startup and inventory not verified)' -ForegroundColor Cyan
+} else {
+  Write-Host 'Remote GROWTH Stable local runtime: READY (64 tools verified)' -ForegroundColor Green
+}
 Write-Host ("Install root: " + $InstallRoot)
 Write-Host "Bearer key remains local and was not printed."
 if ($publicUrl) {
