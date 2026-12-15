@@ -21,14 +21,14 @@ Sekarang gue lagi fokus ke **LABA-LABA Desktop**. Intinya, gue pengen AI bisa ke
 - rollback untuk workflow yang mendukung
 - installer Windows, auto-start, reconnect, repair, update, dan uninstall
 
-Current public prerelease: **v0.1.0-alpha.8-preview.1** — belum RC.9 atau stable release.
+Development version: **v0.1.0-alpha.8-preview.2** — belum RC.9 atau stable release.
 
 ## Install di Windows
 
 Kalau cuma mau coba paket Windows (Quick installation):
 
-1. buka halaman [Releases](https://github.com/exxrawrrr/otak-atik/releases/tag/v0.1.0-alpha.8-preview.1)
-2. download [OTAK-ATIK-Windows-v0.1.0-alpha.8-preview.1.zip](https://github.com/exxrawrrr/otak-atik/releases/download/v0.1.0-alpha.8-preview.1/OTAK-ATIK-Windows-v0.1.0-alpha.8-preview.1.zip) dan cek [SHA-256](https://github.com/exxrawrrr/otak-atik/releases/download/v0.1.0-alpha.8-preview.1/OTAK-ATIK-Windows-v0.1.0-alpha.8-preview.1.zip.sha256)
+1. buka halaman [Releases](https://github.com/exxrawrrr/otak-atik/releases)
+2. download Windows ZIP versi preview terbaru dan file SHA-256 dari halaman Releases, lalu cek checksum
 3. extract semua file
 4. jalankan `START.cmd`
 5. baca peringatan akses, lalu ketik `FULL ACCESS` kalau setuju
