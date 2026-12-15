@@ -169,3 +169,7 @@ vite.config.ts.timestamp-*
 .remote-growth-local/
 remote-growth.local.json
 **/remote-growth.local.json
+
+# Isolated runtime/tunnel acceptance artifacts (may contain local credentials)
+/.tmp/
+**/mcp-authorization.header

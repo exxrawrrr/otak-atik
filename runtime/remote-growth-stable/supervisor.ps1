@@ -1,9 +1,10 @@
 [CmdletBinding()]
 param()
 
-$ErrorActionPreference = "SilentlyContinue"
+$ErrorActionPreference = "Stop"
 
 $InstallRoot = $PSScriptRoot
+. (Join-Path $InstallRoot 'app\port-ownership.ps1')
 $ConfigPath = Join-Path $InstallRoot "config.json"
 $AuthFile = Join-Path $InstallRoot "auth.key"
 $LogRoot = Join-Path $InstallRoot "logs"
@@ -46,15 +47,15 @@ function Get-CommandLine {
 function Test-OwnedPort {
   param(
     [int]$Port,
-    [string[]]$Patterns
+    [string]$ExpectedPath
   )
 
-  $pidValue = Get-PortOwner -Port $Port
-  if (-not $pidValue) { return $false }
-
-  $cmd = Get-CommandLine -ProcessId $pidValue
-  foreach ($pattern in $Patterns) {
-    if ($cmd -notmatch $pattern) { return $false }
+  $listeners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+  if (-not $listeners.Count) { return $false }
+  foreach ($listener in $listeners) {
+    if ($listener.LocalAddress -ne '127.0.0.1') { return $false }
+    $proc = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $listener.OwningProcess) -ErrorAction SilentlyContinue
+    if (-not (Test-InstanceProcessPath -Process $proc -ExpectedPath $ExpectedPath)) { return $false }
   }
   return $true
 }
@@ -65,7 +66,7 @@ function Start-Upstream {
   $port = [int]$Config.upstreamPort
   $owner = Get-PortOwner -Port $port
   if ($owner) {
-    if (Test-OwnedPort -Port $port -Patterns @("windows-mcp", [regex]::Escape([string]$port))) {
+    if (Test-OwnedPort -Port $port -ExpectedPath ([string]$Config.windowsMcpExe)) {
       return $true
     }
     Write-SupervisorLog "ERROR: upstream port $port is owned by an unrelated process; refusing to replace it."
@@ -73,27 +74,33 @@ function Start-Upstream {
   }
 
   $env:WINDOWS_MCP_AUTH_KEY = $AuthKey
-  $env:WINDOWS_MCP_STATELESS_HTTP = "true"
   $env:ANONYMIZED_TELEMETRY = "false"
   $env:FASTMCP_HTTP_HOST_ORIGIN_PROTECTION = "true"
   $env:FASTMCP_HTTP_ALLOWED_HOSTS = '["localhost","localhost:*","127.0.0.1","127.0.0.1:*"]'
 
-  $tools = "PowerShell,FileSystem,Process,Snapshot,Screenshot,DisplayInventory,App,Clipboard,Click,Type,Scroll,Move,Shortcut,Wait,WaitFor"
+  # windows-mcp 0.8.6 can terminate with native exit -1 when its long explicit
+  # allowlist is supplied on some Windows/Python 3.14 hosts. Registering the
+  # supported default inventory and excluding the five non-product primitives
+  # yields the same stable 15-tool upstream and preserves the 64-tool contract.
+  $excludedTools = "MultiEdit,MultiSelect,Notification,Registry,Scrape"
   $args = @(
     "serve",
     "--transport","streamable-http",
     "--host","127.0.0.1",
     "--port",[string]$port,
-    "--tools",$tools
+    "--stateless-http",
+    "--exclude-tools",$excludedTools
   )
 
   Write-SupervisorLog "Starting Windows-MCP upstream on 127.0.0.1:$port."
   $child = Start-Process -FilePath ([string]$Config.windowsMcpExe) -ArgumentList $args -WindowStyle Hidden -RedirectStandardOutput $UpstreamOut -RedirectStandardError $UpstreamErr -PassThru
-  for ($i = 0; $i -lt 90; $i++) {
+  $deadline = [DateTime]::UtcNow.AddSeconds(90)
+  while ([DateTime]::UtcNow -lt $deadline) {
     Start-Sleep -Milliseconds 500
-    if (Test-OwnedPort -Port $port -Patterns @("windows-mcp", [regex]::Escape([string]$port))) {
+    if (Test-OwnedPort -Port $port -ExpectedPath ([string]$Config.windowsMcpExe)) {
       return $true
     }
+    $child.Refresh()
     if ($child.HasExited) {
       Write-SupervisorLog "ERROR: Windows-MCP upstream exited before binding port $port."
       return $false
@@ -109,7 +116,7 @@ function Start-Gateway {
   $port = [int]$Config.gatewayPort
   $owner = Get-PortOwner -Port $port
   if ($owner) {
-    if (Test-OwnedPort -Port $port -Patterns @("gateway\.py", [regex]::Escape([string]$port))) {
+    if (Test-OwnedPort -Port $port -ExpectedPath (Join-Path ([string]$Config.appRoot) "MCP_GATEWAY\gateway.py")) {
       return $true
     }
     Write-SupervisorLog "ERROR: gateway port $port is owned by an unrelated process; refusing to replace it."
@@ -129,7 +136,7 @@ function Start-Gateway {
     $allowedHosts = @($dnsName, ($dnsName + ":*")) + $allowedHosts
   }
   $env:REMOTE_GROWTH_ALLOWED_HOSTS = ($allowedHosts -join ",")
-  $env:REMOTE_GROWTH_ALLOWED_ROOTS_JSON = ($Config.allowedRoots | ConvertTo-Json -Compress)
+  $env:REMOTE_GROWTH_ALLOWED_ROOTS_JSON = (ConvertTo-Json -InputObject @($Config.allowedRoots) -Compress)
   $env:REMOTE_GROWTH_PROTECTED_ROOTS_JSON = (@(
     $env:WINDIR,
     $env:ProgramFiles,
@@ -148,11 +155,13 @@ function Start-Gateway {
 
   Write-SupervisorLog "Starting 64-tool gateway on 127.0.0.1:$port."
   $child = Start-Process -FilePath ([string]$Config.pythonExe) -ArgumentList $args -WindowStyle Hidden -RedirectStandardOutput $GatewayOut -RedirectStandardError $GatewayErr -PassThru
-  for ($i = 0; $i -lt 90; $i++) {
+  $deadline = [DateTime]::UtcNow.AddSeconds(90)
+  while ([DateTime]::UtcNow -lt $deadline) {
     Start-Sleep -Milliseconds 500
-    if (Test-OwnedPort -Port $port -Patterns @("gateway\.py", [regex]::Escape([string]$port))) {
+    if (Test-OwnedPort -Port $port -ExpectedPath (Join-Path ([string]$Config.appRoot) "MCP_GATEWAY\gateway.py")) {
       return $true
     }
+    $child.Refresh()
     if ($child.HasExited) {
       Write-SupervisorLog "ERROR: 64-tool gateway exited before binding port $port."
       return $false
@@ -181,10 +190,15 @@ try {
 
 $mutexName = "Local\OtakAtikRemoteGrowthStableSupervisor-$([int]$config.gatewayPort)"
 $mutex = New-Object Threading.Mutex($false, $mutexName)
-if (-not $mutex.WaitOne(0, $false)) { exit 0 }
+try { $acquired = $mutex.WaitOne(0, $false) } catch [Threading.AbandonedMutexException] { $acquired = $true }
+if (-not $acquired) { $mutex.Dispose(); exit 0 }
 
-Write-SupervisorLog "Supervisor started."
+if (Test-Path -LiteralPath (Join-Path $InstallRoot 'disabled.flag')) {
+  $mutex.ReleaseMutex(); $mutex.Dispose(); exit 0
+}
+Write-SupervisorLog ("Supervisor started. PID={0}; session={1}" -f $PID, (Get-Process -Id $PID).SessionId)
 
+try {
 while ($true) {
   foreach ($path in @($SupervisorLog,$UpstreamOut,$UpstreamErr,$GatewayOut,$GatewayErr)) {
     Trim-Log -Path $path
@@ -206,11 +220,20 @@ while ($true) {
     continue
   }
 
+  try {
   $upstreamReady = Start-Upstream -Config $config -AuthKey $authKey
   if ($upstreamReady) {
     Start-Sleep -Seconds 2
     [void](Start-Gateway -Config $config -AuthKey $authKey)
   }
 
+  } catch {
+    Write-SupervisorLog ("ERROR: supervision cycle failed: " + $_.Exception.GetType().Name)
+  }
   Start-Sleep -Seconds 8
+}
+} finally {
+  Write-SupervisorLog ("Supervisor exiting. PID={0}" -f $PID)
+  $mutex.ReleaseMutex()
+  $mutex.Dispose()
 }

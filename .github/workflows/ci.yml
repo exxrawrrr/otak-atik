@@ -2,7 +2,7 @@ name: validate
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "codex/laba-full-development"]
   pull_request:
 
 permissions:
@@ -107,6 +107,15 @@ jobs:
         shell: powershell
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows\setup-wizard.ps1 -DryRun -NonInteractive -NoClear -SourceRoot $PWD
+
+      - name: LABA-LABA full-access product dry run
+        shell: powershell
+        run: |
+          $json = powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows\laba-laba\setup.ps1 -DryRun -NonInteractive -EnableFullAccess -AsJson
+          $result = $json | ConvertFrom-Json
+          if (-not $result.ok -or $result.access_mode -ne 'full' -or $result.gateway_port -ne 17573 -or $result.mutated) {
+            throw "LABA-LABA dry-run contract failed."
+          }
 
       - name: Parse Rafdi Remote PowerShell
         shell: powershell

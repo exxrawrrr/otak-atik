@@ -40,7 +40,7 @@ Copy-Item -LiteralPath (Join-Path $repoRoot "config\default.json") -Destination 
 Copy-Item -LiteralPath (Join-Path $repoRoot "config\browser-bridge\mcp-superassistant.json") -Destination (Join-Path $stage "config\browser-bridge\mcp-superassistant.json") -Force
 
 @"
-OTAK-ATIK — Windows Guided Setup
+OTAK-ATIK — LABA-LABA Desktop
 Version $Version
 
 Created by Rafdi D. Ulhaq - exxrawrrr
@@ -48,34 +48,33 @@ Created by Rafdi D. Ulhaq - exxrawrrr
 FIRST TIME
 1. Extract this ZIP to a normal folder.
 2. Double-click START.cmd.
-3. Follow the terminal. Sign in only when Tailscale or Composio asks you.
+3. Read the full-access warning and type FULL ACCESS once if you agree.
+4. Enter your OpenAI Tunnel ID and Runtime API Key when prompted.
 
-TERMINAL EXPERIENCE
-- If Windows Terminal is available, START / STATUS / REPAIR open there automatically.
-- The installer uses a maximized focus view, progress bars, live activity, and clear action panels.
-- If Windows Terminal is unavailable, OTAK-ATIK safely falls back to PowerShell.
-- Automation and JSON modes stay headless.
+INSTALLATION EXPERIENCE
+- START opens the product wizard directly in PowerShell.
+- Six numbered stages show progress; no Git or Node.js is required.
+- START.cmd -CheckPrerequisites -AsJson checks Windows and uv/WinGet without installing.
+- Choose LOCAL at the Tunnel ID prompt if you want to configure the tunnel later.
+- Local runtime readiness is separate from tunnel readiness and ChatGPT pairing.
 
 AFTER SETUP
-START.cmd  = continue setup / reconnect an account
-STATUS.cmd = check whether everything is healthy
-REPAIR.cmd = safely repair OTAK-ATIK-owned components
-
-You do NOT need Git or Node.js for the guided Windows setup.
-Do not move only one .cmd file by itself; keep the extracted folder together until START.cmd has prepared the Desktop launchers.
+START.cmd  = install, resume, or reconnect LABA-LABA Desktop
+STATUS.cmd = check the runtime and secure tunnel
+REPAIR.cmd = restart only LABA-LABA-owned components
+Installed launchers are saved in the product's local application data directory.
 
 Security rules:
-- your Remote GROWTH access code stays local;
-- your Composio Project API Key is used in memory only;
+- setup requires one explicit full-access consent;
+- the local Remote GROWTH bearer credential stays local;
+- the OpenAI Runtime API Key is stored only when protected with current-user Windows DPAPI;
+- the gateway binds to loopback and remote ingress uses OpenAI Secure MCP Tunnel;
 - OTAK-ATIK will not kill unrelated processes that own its configured ports;
-- public access is accepted only after unauthenticated traffic is rejected with HTTP 401 and authenticated inventory reports exactly 64 tools.
+- readiness requires an authenticated inventory of exactly 64 tools.
 
-After the first START, the installer creates:
-Desktop\OTAK-ATIK\START.cmd
-Desktop\OTAK-ATIK\STATUS.cmd
-Desktop\OTAK-ATIK\REPAIR.cmd
-
-Those installed launchers use cached files outside this extracted bundle, so the downloaded folder is no longer required for normal operation.
+After the first START, the installer creates START.cmd, STATUS.cmd and REPAIR.cmd
+under %LOCALAPPDATA%\otak-atik\laba-laba-desktop. Keep the extracted ZIP for recovery.
+Pairing guide: https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
 "@ | Set-Content -LiteralPath (Join-Path $stage "README-FIRST.txt") -Encoding UTF8
 
 Set-Content -LiteralPath (Join-Path $stage "VERSION.txt") -Value $Version -Encoding ASCII

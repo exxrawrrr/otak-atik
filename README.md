@@ -1,208 +1,173 @@
-# otak-atik
+# OTAK-ATIK — LABA-LABA Desktop
 
-Repo buat nyimpen eksperimen dan tools yang gue pakai buat ngubungin AI ke komputer Windows gue.
+LABA-LABA Desktop connects ChatGPT to a Windows computer through an authenticated OpenAI Secure MCP Tunnel. After one explicit full-access consent, it starts a local 64-tool operator runtime with PowerShell, filesystem, process, service, document, developer, system, and workflow capabilities.
 
-Awalnya cuma pengen ChatGPT bisa bantu cari file, cek project, jalanin workflow, dan ngerjain hal-hal kecil di PC. Lama-lama isinya jadi cukup banyak: remote access, MCP, Tailscale, workflow, permission gate, rollback, sampai beberapa helper buat kerja lokal.
+This is the primary product path in OTAK-ATIK. It is intended for a computer and Windows account that the user owns or is authorized to administer.
 
-Repo ini masih eksperimen. Ada bagian yang sudah dipakai beneran, ada juga yang cuma hasil ngoprek.
+Development preview: **v0.1.0-alpha.8-preview.1**. Experimental; not RC.9 or a stable release. See [acceptance status and Codex handoff](docs/LABA-LABA-CODEX-HANDOFF.md).
 
-## Yang ada sekarang
+## Quick installation
 
-- Remote GROWTH Stable gateway
-- koneksi lewat Composio + Tailscale
-- native ChatGPT facade dengan tool yang dibatasi
-- workflow untuk file, repo, dokumen, dan system check
-- permission gate untuk aksi yang berisiko
-- receipt / verification setelah eksekusi
-- rollback untuk workflow yang mendukung
-- installer Windows sederhana buat setup jalur publik
+1. For a disposable test Windows environment, download the Windows ZIP from [Releases](https://github.com/exxrawrrr/otak-atik/releases).
+2. Extract the complete ZIP to a normal folder.
+3. Double-click `START.cmd`.
+4. Read the warning and type `FULL ACCESS` once to approve the installation.
+5. Follow the browser guide and enter the Tunnel ID and hidden Runtime API Key locally, or type LOCAL at the Tunnel ID prompt for local-only setup.
 
-Current public prerelease: **v0.1.0-alpha.7**
+The installer detects Windows x64, PowerShell and uv/WinGet, installs an isolated Python environment, and verifies exactly 64 authenticated local tools. The optional tunnel uses a checksum-verified client. ChatGPT pairing remains a separate account-side operation.
 
-## Install di Windows
-
-Kalau cuma mau coba paket Windows:
-
-1. buka halaman Releases
-2. download `OTAK-ATIK-Windows-v0.1.0-alpha.7.zip`
-3. extract
-4. jalankan `START.cmd`
-5. login Tailscale / Composio kalau diminta
-
-Setelah setup:
-
-- `START.cmd` — start / lanjutkan setup
-- `STATUS.cmd` — cek kondisi
-- `REPAIR.cmd` — repair bagian yang dikelola OTAK-ATIK
-
-Dokumentasi lebih lengkap ada di [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md).
-
-## Tampilan installer
-
-<img src="docs/assets/terminal/premium-installer-alpha7.png" width="100%" alt="OTAK-ATIK Windows installer" />
-
-Tampilan terminal akan ikut setting Windows Terminal masing-masing.
-
-## Gambaran jalur utama
-
-### Remote GROWTH
-
-```text
-ChatGPT
-  ↓
-Composio Custom MCP
-  ↓
-Tailscale Funnel
-  ↓
-Remote GROWTH Stable
-  ↓
-Windows
-```
-
-Gateway utama punya 64 tool yang dibagi ke beberapa area: file, dokumen, Git, system, workflow, dan primitive Windows.
-
-### Native ChatGPT
-
-Jalur native sengaja lebih kecil.
-
-```text
-ChatGPT
-  ↓
-OpenAI Secure MCP Tunnel
-  ↓
-Remote GROWTH Native Facade
-  ↓
-12 high-level tools
-  ↓
-local engines
-```
-
-Tool yang diekspos:
-
-```text
-remote_growth_health
-search_local
-find_workspace
-summarize_workspace
-inspect_document
-inspect_repo
-inspect_system_health
-list_workflows
-plan_workflow
-execute_workflow
-get_workflow_status
-rollback_workflow
-```
-
-Raw PowerShell, raw filesystem mutation, dan UI automation tidak dibuka lewat facade ini.
-
-## Kenapa dibikin begini
-
-Gue nggak pengen modelnya cuma:
-
-```text
-AI -> shell -> semoga aman
-```
-
-Jadi flow yang dipakai sekarang lebih kurang:
-
-```text
-inspect
--> plan
--> permission
--> execute
--> verify
--> receipt
--> rollback kalau tersedia
-```
-
-Nggak semua pekerjaan butuh flow sepanjang itu, tapi buat aksi yang bisa mengubah sistem, boundary ini jauh lebih enak diaudit.
-
-## Yang sudah dites
-
-Beberapa hal yang sudah pernah diverifikasi di mesin utama dan/atau clean Windows runner:
-
-- authenticated remote transport
-- 64-tool gateway inventory
-- local workspace indexing
-- document / developer / file / system / workflow engines
-- permission gate
-- protected targets
-- write + rollback
-- duplicate execution protection
-- native 12-tool facade
-- secret scan
-- warm reconnect
-- packaged first-run Windows flow
-
-Status detail dan bukti paling lengkap tetap ada di [PROJECT_STATE.md](PROJECT_STATE.md).
-
-## Catatan
-
-Cold reboot untuk private tunnel masih punya satu batasan: kalau process tunnel benar-benar hilang, start ulang bisa tetap butuh runtime key secara manual kecuali auto-start lokal memang sengaja diaktifkan.
-
-Credential, bearer token, runtime key, private app ID, dan secret mesin tidak disimpan di repo publik.
-
-## Utility CLI
-
-Ada juga beberapa utility yang bisa dipakai terpisah:
+For managed deployment, an administrator can run:
 
 ```powershell
-otak-atik snapshot .
-otak-atik hygiene . --strict
-otak-atik mcp-check path\to\mcp.json
-otak-atik skill-check path\to\SKILL.md
-otak-atik handoff . --task "continue this project" --out handoff.json
-otak-atik diff-risk .
+.\START.cmd -NonInteractive -EnableFullAccess -SkipAuthentication
 ```
 
-Untuk tooling repo:
+Non-interactive setup refuses to proceed unless `-EnableFullAccess` is supplied explicitly. This command installs or resumes local-only mode. To configure the tunnel, rerun START interactively. Use START.cmd -CheckPrerequisites -AsJson for a read-only check.
+
+After installation, local launchers are available under `%LOCALAPPDATA%\otak-atik\laba-laba-desktop`:
+
+- `START.cmd` — install, start, or reconnect;
+- `STATUS.cmd` — inspect runtime, inventory, and tunnel health;
+- `REPAIR.cmd` — restart only LABA-LABA-owned components.
+
+Git and Node.js are not required for the packaged Windows user path.
+
+## Authentication
+
+The local MCP gateway listens only on `127.0.0.1:17573` and requires a random bearer credential. That credential is generated locally, restricted to the current Windows user, never printed by normal setup, and preserved during updates.
+
+Remote connectivity uses the official OpenAI Secure MCP Tunnel. Setup asks once for an OpenAI Tunnel ID (`tunnel_...`) and its Runtime API Key.
+
+By default, the Runtime API Key is stored with Windows current-user DPAPI encryption so startup and reconnection do not prompt again. It is not committed to Git or written into the tunnel profile. Re-running an update does not rotate either local credential.
+
+## Automatic startup
+
+Setup registers the runtime task and, when persistent tunnel authentication is configured, the tunnel task:
+
+- `LABA-LABA Desktop Runtime`;
+- `LABA-LABA Desktop Secure Tunnel`.
+
+They start at logon, start when available, run on battery, and retry after crashes. The runtime supervisor restarts its owned gateway and Windows-MCP child process. The secure tunnel task reuses the DPAPI-encrypted current-user credential.
+
+Windows UAC, antivirus, corporate policy, account rights, and locked files still apply. LABA-LABA does not bypass operating-system controls.
+
+## Permissions and full access
+
+Full access means the runtime indexes and operates across every mounted filesystem drive visible to the current Windows account. Its tools can read, create, edit, move, and delete files; run PowerShell; inspect and manage processes and services; automate supported desktop actions; and execute higher-level workflows.
+
+Consent is explicit and recorded locally in `%LOCALAPPDATA%\otak-atik\laba-laba-desktop\full-access-consent.json`. Routine tool calls do not repeat the product installation consent; START may ask for explicit consent again. Individual hosting clients or Windows itself may still impose their own confirmation or elevation boundary.
+
+Use this mode only on a trusted personal or managed computer. Do not expose the loopback gateway directly to a LAN or the public internet.
+
+## Architecture
 
 ```text
-Node.js >= 20
+ChatGPT private app/plugin
+        |
+OpenAI Secure MCP Tunnel (authenticated, auto-reconnect)
+        |
+127.0.0.1:17573/mcp (random bearer credential)
+        |
+Remote GROWTH Stable gateway (64 tools)
+        |
+Windows-MCP + local file/document/developer/system/workflow engines
+        |
+Authorized Windows account and mounted drives
 ```
 
-Checks:
+The gateway and upstream service bind to loopback only. The tunnel is the remote ingress. Foreign processes occupying configured ports are treated as a failure; recovery scripts operate only on processes and Scheduled Tasks identified as LABA-LABA-owned.
 
-```bash
+The earlier Remote Desktop Commander route still works and remains useful for compatible local workflows. Working paths may coexist: LABA-LABA is now the recommended ChatGPT-facing full-access reference, while historical Tailscale/Composio and restricted native-facade experiments remain under advanced scripts and documentation.
+
+## Troubleshooting
+
+Run `STATUS.cmd` first. A healthy installation reports access mode `full`, a running runtime, authenticated tool inventory `64`, and secure tunnel health/readiness HTTP `200`.
+
+Then run `REPAIR.cmd`. Repair stops and restarts only the two LABA-LABA components. It does not reset Tailscale, kill arbitrary Python/PowerShell processes, or take over a foreign port owner.
+
+Detailed checks are also available from the repository:
+
+```powershell
+.\scripts\windows\laba-laba\acceptance.ps1
+.\scripts\windows\laba-laba\acceptance.ps1 -AsJson
+```
+
+Logs and machine-local state are stored under `%LOCALAPPDATA%\otak-atik\laba-laba-desktop`. Never post credentials from that directory in a public issue.
+
+## Updating
+
+From a new extracted release, run `START.cmd` again or invoke:
+
+```powershell
+.\scripts\windows\laba-laba\update.ps1
+```
+
+The compatible-source update stages new application files, journals the transaction and re-verifies 64 tools. Dependency-changing migrations are rejected pending separate validation. It preserves the local bearer credential, tunnel profile, Tunnel ID, and encrypted Runtime API Key. Credential rotation is a separate explicit operation in the lower-level runtime installer.
+
+## Uninstallation
+
+Run:
+
+```powershell
+.\scripts\windows\laba-laba\uninstall.ps1
+```
+
+Type `UNINSTALL LABA-LABA` when prompted. The uninstaller stops owned processes, unregisters the two exact Scheduled Tasks, and removes only `%LOCALAPPDATA%\otak-atik\laba-laba-desktop`. Use `-KeepConfiguration` to retain tunnel configuration and encrypted credentials for a later reinstall.
+
+It does not uninstall Python, Git, Node.js, Tailscale, or unrelated applications and does not delete user documents.
+
+## Security
+
+- All MCP services bind to loopback.
+- Local API access requires a random bearer key.
+- Remote ingress uses OpenAI Secure MCP Tunnel authentication.
+- Official tunnel binaries are checksum-verified before installation.
+- Persisted Runtime API Keys use Windows DPAPI for the current user.
+- Repository and release builds scan for secret files and machine-specific identity data.
+- Updates preserve credentials; rotation is never an accidental side effect of `-Force`.
+- Recovery and uninstall match exact product paths, profile names, and task names.
+
+Security reports: see [SECURITY.md](SECURITY.md).
+
+## Known limitations
+
+- Windows is the only supported desktop operating system for the full product path.
+- The one-time OpenAI Tunnel ID and Runtime API Key come from the user's OpenAI app/tunnel setup; OTAK-ATIK cannot create account credentials on the user's behalf.
+- Windows UAC elevation may still require the user when an operation exceeds the installed account's rights.
+- A password change, Windows profile migration, or DPAPI corruption can require re-authentication.
+- “Full access” is bounded by the current Windows account and mounted/available drives.
+- The project is prerelease software; test on non-critical data before broad deployment.
+
+## Development and verification
+
+```powershell
+npm install
 npm run validate
 npm test
 npm run check
 npm run release:check
 ```
 
-## Isi repo
+Build the user ZIP and SHA-256 sidecar:
 
-- `docs/` — catatan arsitektur, keputusan, evidence
-- `examples/remote-growth-native/` — contoh native setup
-- `src/` — core package
-- `adapters/` — adapter / integration
-- `clients/` — client helpers
-- `registries/` — registry data
-- `schemas/` — schema
-- `scripts/` — scripts untuk audit, test, release
-- `tests/` — tests
-- `experiments/` dan `labs/` — barang eksperimen
-- `PROJECT_STATE.md` — kondisi project sekarang
-- `ROADMAP.md` — roadmap
+```powershell
+.\scripts\build-windows-bundle.ps1
+```
 
-## Docs
+Developer utilities include `otak-atik snapshot`, `otak-atik hygiene`, `otak-atik mcp-check`, `otak-atik skill-check`, `otak-atik handoff`, and `otak-atik diff-risk`. Node.js 20 or newer is required only for repository development.
 
-- [Project State](PROJECT_STATE.md)
-- [Roadmap](ROADMAP.md)
-- [Remote GROWTH / Native ChatGPT](docs/REMOTE-GROWTH-NATIVE-CHATGPT.md)
-- [Windows setup](docs/SETUP-WINDOWS.md)
-- [Native bootstrap example](examples/remote-growth-native/README.md)
-- [What I actually use](docs/WHAT-I-ACTUALLY-USE.md)
-- [Security](SECURITY.md)
-- [Contributing](CONTRIBUTING.md)
+## Repository map
+
+- `scripts/windows/laba-laba/` — product lifecycle commands;
+- `runtime/remote-growth-stable/` — portable 64-tool runtime;
+- `scripts/windows/remote-growth-native/` — OpenAI Secure MCP Tunnel helpers;
+- `docs/` — architecture, setup, evidence, and historical notes;
+- `tests/` — cross-platform contract and Windows behavior tests;
+- `PROJECT_STATE.md` — verified project state;
+- `ROADMAP.md` — follow-up work.
 
 ## License
 
-Apache-2.0. Lihat [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE), [SOURCES.md](SOURCES.md), and [ATTRIBUTION.md](ATTRIBUTION.md).
 
-Third-party material tetap mengikuti lisensi masing-masing. Detail ada di [NOTICE](NOTICE), [SOURCES.md](SOURCES.md), dan [ATTRIBUTION.md](ATTRIBUTION.md).
-
----
-
-Made by Rafdi D. Ulhaq / [@exxrawrrr](https://github.com/exxrawrrr)
+Made by Rafdi D. Ulhaq / [@exxrawrrr](https://github.com/exxrawrrr).

@@ -39,7 +39,7 @@ $premiumLauncher = Join-Path $RuntimeRoot "premium-launcher.ps1"
 $startContent = @"
 @echo off
 setlocal
-title OTAK-ATIK - Remote AI Setup
+title LABA-LABA Desktop Setup
 chcp 65001 >nul 2>&1
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "$premiumLauncher" -Mode Start %*
 exit /b %ERRORLEVEL%
@@ -91,19 +91,19 @@ if errorlevel 1 pause
 }
 
 $readme = @"
-OTAK-ATIK
+LABA-LABA DESKTOP by OTAK-ATIK
 
 Primary actions:
-  START.cmd   - first-time setup or guided reconnect
-  STATUS.cmd  - simple health check
-  REPAIR.cmd  - safe self-healing and guided recovery
+  START.cmd   - one-time full-access consent, setup, or reconnect
+  STATUS.cmd  - runtime, 64-tool inventory, and secure-tunnel health
+  REPAIR.cmd  - restart only LABA-LABA-owned components
 
 START, STATUS, and REPAIR automatically open the premium OTAK-ATIK terminal UI
 when Windows Terminal is available. CI/headless usage falls back safely to
 plain PowerShell output.
 
 The main folder is intentionally simple so a new user does not need
-to understand MCP, ports, Funnel, bearer authentication, or transport internals.
+to understand MCP, ports, bearer authentication, or transport internals.
 
 Advanced / historical utilities are kept under:
   ADVANCED\

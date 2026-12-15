@@ -35,7 +35,7 @@ PROTECTED_CMD_PATTERNS = [
     re.compile(r"(?i)TUNNEL_CLIENT\\tunnel-client\.exe"),
     re.compile(r"(?i)TUNNEL_CLIENT\\run-native-tunnel\.ps1"),
 ]
-REMOTE_PORTS = {18765, 18766, 18768, 18769}
+REMOTE_PORTS = {17572, 17573, 17574, 18765, 18766, 18768, 18769}
 IRREVERSIBLE_ACTIONS = {"terminate_process", "restart_service", "run_task", "flush_dns"}
 SUPPORTED_ACTIONS = {
     "terminate_process",
@@ -120,13 +120,8 @@ if(-not $p){{ @{{exists=$false}} | ConvertTo-Json -Compress; exit 0 }}
 def protected_pids() -> set[int]:
     pids: set[int] = set()
     script = r"""
-$ports=@(18765,18766,18768,18769)
-$result=@()
-foreach($port in $ports){
-  Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
-    $result += [int]$_.OwningProcess
-  }
-}
+$ports=@(17572,17573,17574,18765,18766,18768,18769)
+$result=@(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object LocalPort -in $ports | ForEach-Object { [int]$_.OwningProcess })
 Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
   ([string]$_.CommandLine) -like '*RafdiRemoteMCP\supervisor.ps1*' -or
   ([string]$_.CommandLine) -like '*MCP_GATEWAY\gateway.py*' -or
@@ -245,8 +240,11 @@ def port_inspect(port: int | None, pid: int | None, limit: int) -> dict[str, Any
     script = f"""
 $items=Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object {{ {where} }} | Sort-Object State,LocalPort | Select-Object -First {limit}
 $out=@()
+$processCache=@{{}}
 foreach($x in $items){{
- $p=Get-CimInstance Win32_Process -Filter "ProcessId=$($x.OwningProcess)" -ErrorAction SilentlyContinue
+ $owner=[int]$x.OwningProcess
+ if(-not $processCache.ContainsKey($owner)){{ $processCache[$owner]=Get-CimInstance Win32_Process -Filter "ProcessId=$owner" -ErrorAction SilentlyContinue }}
+ $p=$processCache[$owner]
  $out += [pscustomobject]@{{
   local_address=$x.LocalAddress
   local_port=[int]$x.LocalPort

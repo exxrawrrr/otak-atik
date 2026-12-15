@@ -383,7 +383,7 @@ def build_server(upstream_url: str, auth_key: str) -> FastMCP:
 
     @mcp.tool
     def workspace_backup(path: str, label: str = "manual") -> dict:
-        """Create a verified ZIP workspace backup plus SHA-256 manifest under the dedicated D-drive backup root."""
+        """Create a verified ZIP workspace backup plus SHA-256 manifest under the configured engine-owned backup root."""
         return run_fileops(["workspace-backup", path, "--label", label], timeout=1800)
 
 
