@@ -1,9 +1,0 @@
-{
-  "desktop-commander": {
-    "command": "npx",
-    "args": [
-      "-y",
-      "@wonderwhy-er/desktop-commander@latest"
-    ]
-  }
-}
