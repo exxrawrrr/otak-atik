@@ -53,6 +53,26 @@ Setelah setup, launcher ada di `%LOCALAPPDATA%\otak-atik\laba-laba-desktop`:
 
 Dokumentasi jalur lama tetap ada di [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md). Untuk status LABA-LABA terbaru, lihat [catatan pengembangan](docs/LABA-LABA-CODEX-HANDOFF.md).
 
+### Opsi paling gampang: Remote Desktop Commander (RDC)
+
+Kalau cuma mau ChatGPT bisa akses file dan terminal Windows tanpa ngurus custom MCP, coba RDC dulu. Ini **cuma installer helper buatan gue**, bukan RDC buatan gue, bukan fork, dan bukan pengganti LABA-LABA. Launcher dan plugin tetap punya Desktop Commander.
+
+Buat Windows 10/11 x64, buka CMD biasa (nggak perlu Administrator), lalu:
+
+```cmd
+curl.exe -fL "https://raw.githubusercontent.com/exxrawrrr/otak-atik/main/scripts/windows/rdc/RDC-Setup.cmd" -o "%TEMP%\RDC-Setup.cmd"
+```
+
+Cek [source installer](scripts/windows/rdc/RDC-Setup.cmd) dulu. Setelah download sukses, jalankan:
+
+```cmd
+"%TEMP%\RDC-Setup.cmd"
+```
+
+Atau download file CMD dari [halaman installer RDC](scripts/windows/rdc/README.md), lalu double-click. Setup mengunduh MSI resmi yang dipin versinya, mencocokkan SHA-256, membuka wizard instalasi, dashboard akun dan plugin ChatGPT. Login dan izin akses tetap di tangan pemilik komputer.
+
+Launcher resmi masih beta dan seharusnya auto-start setelah login Windows; pairing dan reconnect wajib dites sendiri. Detail, mode preview dan status pengujian ada di [panduan RDC](scripts/windows/rdc/README.md).
+
 ## Tampilan installer
 
 Tampilan terminal akan ikut setting Windows masing-masing. Untuk versi sekarang, branding cukup pakai nama project.
@@ -222,6 +242,7 @@ npm run release:check
 - `schemas/` — schema
 - `scripts/` — scripts untuk audit, test, release
 - `scripts/windows/laba-laba/` — setup dan lifecycle LABA-LABA
+- `scripts/windows/rdc/` — installer helper independen buat Desktop Commander
 - `runtime/remote-growth-stable/` — runtime 64-tool
 - `tests/` — tests
 - `experiments/` dan `labs/` — barang eksperimen
