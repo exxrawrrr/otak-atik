@@ -1,0 +1,71 @@
+name: rdc-installer
+on:
+  push:
+    branches: [main]
+    paths: ["rdc.cmd", "scripts/windows/rdc/**", ".github/workflows/rdc-installer.yml"]
+  pull_request:
+    paths: ["rdc.cmd", "scripts/windows/rdc/**", ".github/workflows/rdc-installer.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rdc-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse and smoke-test CMD wrapper
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((Get-FileHash -LiteralPath rdc.cmd).Hash -ne (Get-FileHash -LiteralPath scripts/windows/rdc/RDC-Setup.cmd).Hash) { throw 'Root distribution copy differs from source' }
+          Push-Location scripts/windows/rdc
+          try {
+            $raw = [IO.File]::ReadAllText((Join-Path $PWD 'RDC-Setup.cmd'))
+            $parts = [regex]::Split($raw,'(?m)^:__POWERSHELL__\r?$')
+            if ($parts.Count -ne 2) { throw 'Invalid payload' }
+            $tokens = $null; $errors = $null
+            [void][Management.Automation.Language.Parser]::ParseInput($parts[1],[ref]$tokens,[ref]$errors)
+            if ($errors.Count) { throw ($errors | Out-String) }
+            $preview = & cmd.exe /d /c 'RDC-Setup.cmd --preview < nul'
+            if ($LASTEXITCODE -ne 0 -or ($preview -join ' ') -notmatch 'PREVIEW COMPLETE') { throw 'Preview failed' }
+            [IO.File]::WriteAllText((Join-Path $PWD 'reject.tmp'),"N"+[Environment]::NewLine)
+            try {
+              $reject = & cmd.exe /d /c 'RDC-Setup.cmd < reject.tmp'
+              if ($LASTEXITCODE -ne 0 -or ($reject -join ' ') -notmatch 'Cancelled. No installation started') { throw 'Consent rejection failed' }
+            } finally { Remove-Item -LiteralPath reject.tmp -Force }
+          } finally { Pop-Location }
+      - name: Verify actual installer download path
+        shell: powershell
+        run: |
+          & .\scripts\windows\rdc\RDC-Setup.cmd --verify-download
+          if ($LASTEXITCODE -ne 0) { throw 'Official download verification failed' }
+      - name: Verify official MSI installation in disposable Windows runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msi = Join-Path $env:RUNNER_TEMP 'RDC-official.msi'
+          $log = Join-Path $env:RUNNER_TEMP 'RDC-msi.log'
+          try {
+            & curl.exe -fL --retry 2 -o $msi 'https://github.com/desktop-commander/dc-launcher-public-releases/releases/download/v0.1.32/Desktop-Commander-Setup-0.1.32-x64.msi'
+            if ($LASTEXITCODE -ne 0) { throw 'MSI download failed' }
+            if ((Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash -ne '1da78fcabcf12f4084a076a4127a3fbd2dc4be2a5215ce04b5df663acdad4ded') { throw 'MSI checksum mismatch' }
+            $proc = Start-Process msiexec.exe -ArgumentList ('/i "'+$msi+'" /passive /norestart /L*v "'+$log+'"') -Wait -PassThru
+            if ($proc.ExitCode -notin @(0,3010)) {
+              if (Test-Path -LiteralPath $log) {
+                Select-String -LiteralPath $log -Pattern 'Return value 3|Error [0-9]{4}|LaunchCondition|CustomAction.*returned' -Context 5,3 | Select-Object -Last 20 | Out-String | Write-Host
+                Get-Content -LiteralPath $log -Tail 60 | Write-Host
+              }
+              throw "MSI exit code $($proc.ExitCode)"
+            }
+            $installed = Get-ItemProperty -Path @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*') -ErrorAction SilentlyContinue | Where-Object DisplayName -match 'Desktop Commander|DC Launcher'
+            if (-not $installed) { throw 'Launcher not registered after MSI install' }
+            $installed | Select-Object DisplayName,DisplayVersion | Format-Table
+          } finally { Remove-Item -LiteralPath $msi -Force -ErrorAction SilentlyContinue }
+      - name: Preserve MSI diagnostic log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdc-msi-log
+          path: ${{ runner.temp }}/RDC-msi.log
+          if-no-files-found: ignore
