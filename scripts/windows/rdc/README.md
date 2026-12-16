@@ -6,18 +6,18 @@ Ini **installer helper saja** untuk Remote Desktop Commander, produk pihak ketig
 
 ## Install
 
-Windows 10/11 x64, koneksi internet, akun Windows sendiri. Buka CMD biasa (bukan Administrator). Unduh, periksa source, lalu jalankan.
+Windows 10/11 x64, koneksi internet, akun Windows sendiri. Buka CMD biasa (bukan Administrator) dari folder Downloads. Unduh, periksa source, lalu jalankan.
 
-[Download RDC-Setup.cmd](https://raw.githubusercontent.com/exxrawrrr/otak-atik/main/rdc.cmd) · [Lihat source](RDC-Setup.cmd)
+[Download RDC-Setup.cmd](https://exxrawrrr.github.io/otak-atik/rdc) · [Lihat source](RDC-Setup.cmd)
 
 ```cmd
-curl.exe -fL "https://raw.githubusercontent.com/exxrawrrr/otak-atik/main/rdc.cmd" -o "%TEMP%\RDC-Setup.cmd"
+curl -fL https://exxrawrrr.github.io/otak-atik/rdc -o rdc.cmd
 ```
 
 Kalau unduhan sukses:
 
 ```cmd
-"%TEMP%\RDC-Setup.cmd"
+rdc.cmd
 ```
 
 1. Baca consent dan konfirmasi hanya pada komputer yang memang lu punya izin untuk kelola.
@@ -29,6 +29,8 @@ Kalau unduhan sukses:
 Tidak butuh Node.js atau Git. Windows PowerShell bawaan dan curl.exe dipakai untuk setup. Jangan menonaktifkan antivirus atau meninggalkan sesi remote lama yang masih lu butuhkan. Launcher beta diharapkan start setelah login Windows, bukan saat mesin mati atau sebelum login. Jika offline, cek jaringan lalu menu Device > Restart. Ketersediaan plugin bergantung pada akun/plan ChatGPT.
 
 File `rdc.cmd` di root merupakan salinan identik helper; CI mengecek kesamaan hash.
+
+Distribusi publik: [EXXRAWRRR tools](https://exxrawrrr.github.io/otak-atik/). GitHub Pages menyajikan snapshot yang dipublikasikan dari commit `4117cb2`, bukan auto-update setiap perubahan main. SHA-256 helper: `e7c225f4a0231db0d8f2f0acaf1c99c1d564184899221120830705fd7ad7b574`. Unduhan dari URL publik dan CMD preview telah diuji di Windows. Release berikutnya perlu memperbarui snapshot Pages secara eksplisit setelah verifikasi.
 
 ## Preview / verification
 
