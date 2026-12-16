@@ -2,9 +2,9 @@ name: rdc-installer
 on:
   push:
     branches: [main]
-    paths: ["scripts/windows/rdc/**", ".github/workflows/rdc-installer.yml"]
+    paths: ["rdc.cmd", "scripts/windows/rdc/**", ".github/workflows/rdc-installer.yml"]
   pull_request:
-    paths: ["scripts/windows/rdc/**", ".github/workflows/rdc-installer.yml"]
+    paths: ["rdc.cmd", "scripts/windows/rdc/**", ".github/workflows/rdc-installer.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +18,7 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
+          if ((Get-FileHash -LiteralPath rdc.cmd).Hash -ne (Get-FileHash -LiteralPath scripts/windows/rdc/RDC-Setup.cmd).Hash) { throw 'Root distribution copy differs from source' }
           Push-Location scripts/windows/rdc
           try {
             $raw = [IO.File]::ReadAllText((Join-Path $PWD 'RDC-Setup.cmd'))

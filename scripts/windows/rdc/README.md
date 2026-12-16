@@ -1,15 +1,17 @@
 # RDC — One-Click Setup / by EXXRAWRRR
 
+**Status: experimental / belum production-ready.**
+
 Ini **installer helper saja** untuk Remote Desktop Commander, produk pihak ketiga. Bukan implementasi MCP, bukan fork, bukan produk resmi Desktop Commander, dan tidak mengubah instalasi LABA-LABA. Launcher dan plugin resmi mengikuti ketentuan masing-masing.
 
 ## Install
 
 Windows 10/11 x64, koneksi internet, akun Windows sendiri. Buka CMD biasa (bukan Administrator). Unduh, periksa source, lalu jalankan.
 
-[Download RDC-Setup.cmd](https://raw.githubusercontent.com/exxrawrrr/otak-atik/main/scripts/windows/rdc/RDC-Setup.cmd) · [Lihat source](RDC-Setup.cmd)
+[Download RDC-Setup.cmd](https://raw.githubusercontent.com/exxrawrrr/otak-atik/main/rdc.cmd) · [Lihat source](RDC-Setup.cmd)
 
 ```cmd
-curl.exe -fL "https://raw.githubusercontent.com/exxrawrrr/otak-atik/main/scripts/windows/rdc/RDC-Setup.cmd" -o "%TEMP%\RDC-Setup.cmd"
+curl.exe -fL "https://raw.githubusercontent.com/exxrawrrr/otak-atik/main/rdc.cmd" -o "%TEMP%\RDC-Setup.cmd"
 ```
 
 Kalau unduhan sukses:
@@ -26,6 +28,8 @@ Kalau unduhan sukses:
 
 Tidak butuh Node.js atau Git. Windows PowerShell bawaan dan curl.exe dipakai untuk setup. Jangan menonaktifkan antivirus atau meninggalkan sesi remote lama yang masih lu butuhkan. Launcher beta diharapkan start setelah login Windows, bukan saat mesin mati atau sebelum login. Jika offline, cek jaringan lalu menu Device > Restart. Ketersediaan plugin bergantung pada akun/plan ChatGPT.
 
+File `rdc.cmd` di root merupakan salinan identik helper; CI mengecek kesamaan hash.
+
 ## Preview / verification
 
 ```cmd
@@ -39,7 +43,7 @@ Preview hanya simulasi visual, tanpa network dan instalasi. Verify-download mela
 
 - Windows nyata: parser PowerShell, CMD wrapper preview, penolakan consent, unduhan resmi dan kecocokan SHA-256 lulus.
 - Full MSI wizard, akun baru, pairing ChatGPT, cold reboot dan reconnect **belum** diverifikasi end-to-end. Tidak ada jaminan kompatibilitas pada semua Windows/akun. Jangan menyamakan 100% helper steps dengan pairing berhasil.
-- CI Windows: lihat Actions untuk hasil pengujian per commit; pengujian MSI terisolasi tidak menggantikan acceptance akun dan restart.
+- CI Windows: wrapper dan unduhan lulus. MSI resmi gagal di runner dengan mode silent maupun passive pada `CheckSetupUser` (error 1722/1603). [Bukti CI](https://github.com/exxrawrrr/otak-atik/actions/runs/49749347943). Penyebab penolakan akun/sesi belum terkonfirmasi; tidak ada bypass. Pengujian desktop interaktif masih diperlukan.
 
 ## Upstream
 

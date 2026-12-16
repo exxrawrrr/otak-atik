@@ -53,14 +53,14 @@ Setelah setup, launcher ada di `%LOCALAPPDATA%\otak-atik\laba-laba-desktop`:
 
 Dokumentasi jalur lama tetap ada di [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md). Untuk status LABA-LABA terbaru, lihat [catatan pengembangan](docs/LABA-LABA-CODEX-HANDOFF.md).
 
-### Opsi paling gampang: Remote Desktop Commander (RDC)
+### Opsi paling gampang: Remote Desktop Commander (RDC) — experimental
 
 Kalau cuma mau ChatGPT bisa akses file dan terminal Windows tanpa ngurus custom MCP, coba RDC dulu. Ini **cuma installer helper buatan gue**, bukan RDC buatan gue, bukan fork, dan bukan pengganti LABA-LABA. Launcher dan plugin tetap punya Desktop Commander.
 
 Buat Windows 10/11 x64, buka CMD biasa (nggak perlu Administrator), lalu:
 
 ```cmd
-curl.exe -fL "https://raw.githubusercontent.com/exxrawrrr/otak-atik/main/scripts/windows/rdc/RDC-Setup.cmd" -o "%TEMP%\RDC-Setup.cmd"
+curl.exe -fL "https://raw.githubusercontent.com/exxrawrrr/otak-atik/main/rdc.cmd" -o "%TEMP%\RDC-Setup.cmd"
 ```
 
 Cek [source installer](scripts/windows/rdc/RDC-Setup.cmd) dulu. Setelah download sukses, jalankan:
@@ -70,6 +70,8 @@ Cek [source installer](scripts/windows/rdc/RDC-Setup.cmd) dulu. Setelah download
 ```
 
 Atau download file CMD dari [halaman installer RDC](scripts/windows/rdc/README.md), lalu double-click. Setup mengunduh MSI resmi yang dipin versinya, mencocokkan SHA-256, membuka wizard instalasi, dashboard akun dan plugin ChatGPT. Login dan izin akses tetap di tangan pemilik komputer.
+
+**Status:** experimental. Download dan checksum helper lulus; MSI upstream gagal pada CI Windows (CheckSetupUser, error 1722/1603). Instalasi desktop interaktif dan pairing belum terverifikasi.
 
 Launcher resmi masih beta dan seharusnya auto-start setelah login Windows; pairing dan reconnect wajib dites sendiri. Detail, mode preview dan status pengujian ada di [panduan RDC](scripts/windows/rdc/README.md).
 
